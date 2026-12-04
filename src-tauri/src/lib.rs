@@ -83,6 +83,7 @@ async fn sign_in(
     username: String,
     password: String,
 ) -> CmdResult<PublicConfig> {
+    let server_url = config::normalize_server_url(&server_url);
     let api = ServerApi::new(&server_url, None).map_err(anyhow_err)?;
     let info = api.info().await.map_err(|e| {
         format!("could not reach a Garam server at {server_url}: {e:#}")
@@ -101,7 +102,7 @@ async fn sign_in(
         .ok_or("the server did not return a token")?
         .to_string();
     let mut config = state.config.lock().map_err(err)?;
-    config.server_url = server_url.trim().trim_end_matches('/').to_string();
+    config.server_url = server_url;
     config.token = Some(token);
     config.username = response
         .get("username")

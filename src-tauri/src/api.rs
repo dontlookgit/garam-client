@@ -24,7 +24,7 @@ pub type Progress = Arc<dyn Fn(u64, u64) + Send + Sync>;
 
 impl ServerApi {
     pub fn new(base: &str, token: Option<String>) -> Result<Self> {
-        let base = base.trim().trim_end_matches('/').to_string();
+        let base = crate::config::normalize_server_url(base);
         if !(base.starts_with("http://") || base.starts_with("https://")) {
             bail!("the server URL must start with http:// or https://");
         }
