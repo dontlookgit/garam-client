@@ -96,7 +96,7 @@ impl Config {
     /// Applies UI settings. Changing the server signs out, since the token
     /// belongs to the old server.
     pub fn apply(&mut self, update: PublicConfig) {
-        let server_url = update.server_url.trim().trim_end_matches('/').to_string();
+        let server_url = normalize_server_url(&update.server_url);
         if server_url != self.server_url {
             self.token = None;
             self.username = None;
@@ -124,6 +124,24 @@ impl Config {
             .filter(|f| !f.is_empty())
             .collect();
     }
+}
+
+/// Cleans up a server address typed or pasted by the user. The site may sit
+/// under a path behind a reverse proxy (`https://example.com/garam`), so the
+/// path is kept; only a page link's `#…`/`?…` part and trailing slashes go.
+/// Without a scheme, local addresses get `http://` and others `https://`.
+pub fn normalize_server_url(input: &str) -> String {
+    let mut url = input.trim();
+    if let Some(cut) = url.find(['#', '?']) {
+        url = &url[..cut];
+    }
+    let url = url.trim_end_matches('/');
+    if url.is_empty() || url.contains("://") {
+        return url.to_string();
+    }
+    let host = url.split(['/', ':']).next().unwrap_or_default();
+    let local = host == "localhost" || host.starts_with("127.") || host == "[::1]";
+    format!("{}://{url}", if local { "http" } else { "https" })
 }
 
 pub fn app_dir() -> PathBuf {
@@ -158,4 +176,20 @@ pub fn save(config: &Config) -> Result<()> {
     std::fs::write(&tmp, serde_json::to_vec_pretty(config)?)?;
     std::fs::rename(&tmp, &path)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_server_url as n;
+
+    #[test]
+    fn server_url_keeps_proxy_path() {
+        assert_eq!(n("https://apps.example.com/garam/"), "https://apps.example.com/garam");
+        assert_eq!(n("apps.example.com/garam"), "https://apps.example.com/garam");
+        assert_eq!(n(" https://apps.example.com/garam/#library "), "https://apps.example.com/garam");
+        assert_eq!(n("https://apps.example.com/garam/?x=1"), "https://apps.example.com/garam");
+        assert_eq!(n("127.0.0.1:3000"), "http://127.0.0.1:3000");
+        assert_eq!(n("localhost:3000/garam"), "http://localhost:3000/garam");
+        assert_eq!(n("http://10.0.0.5:3000"), "http://10.0.0.5:3000");
+    }
 }

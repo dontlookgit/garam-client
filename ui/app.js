@@ -229,7 +229,7 @@ async function watch(source, mode, label) {
 
 function renderLogin(view) {
   setCrumbs("Sign in");
-  const server = h("input", { type: "url", value: state.config?.serverUrl || "", placeholder: "https://garam.example.com" });
+  const server = h("input", { type: "text", spellcheck: "false", value: state.config?.serverUrl || "", placeholder: "https://example.com/garam" });
   const user = h("input", { type: "text", autocomplete: "username" });
   const pass = h("input", { type: "password", autocomplete: "current-password" });
   const go = h("button", { class: "btn primary", type: "submit" }, "Sign in");
@@ -849,7 +849,7 @@ async function renderSettings(view) {
   setCrumbs("Settings");
   const c = state.config;
   const field = (type, key, attrs = {}) => h("input", { type, value: c[key] ?? "", ...attrs });
-  const serverUrl = field("url", "serverUrl", { placeholder: "https://garam.example.com" });
+  const serverUrl = field("text", "serverUrl", { placeholder: "https://example.com/garam" });
   const cs2Folder = field("text", "cs2Folder", { placeholder: "Auto-detected from Steam" });
   const displayMode = h(
     "select",
