@@ -31,6 +31,8 @@ pub struct Config {
     pub voices: String,
     /// Show the in-game keystroke (WASD) overlay.
     pub buttons_overlay: bool,
+    /// Show the in-game speed graph (velocity, accuracy limit, shots, tagging).
+    pub speed_overlay: bool,
     /// Extra folders scanned for local `.dem` files.
     pub local_folders: Vec<String>,
 }
@@ -50,6 +52,7 @@ impl Default for Config {
             after_seconds: 2,
             voices: "all".into(),
             buttons_overlay: true,
+            speed_overlay: true,
             local_folders: Vec::new(),
         }
     }
@@ -71,6 +74,8 @@ pub struct PublicConfig {
     pub after_seconds: u32,
     pub voices: String,
     pub buttons_overlay: bool,
+    #[serde(default)]
+    pub speed_overlay: bool,
     pub local_folders: Vec<String>,
 }
 
@@ -89,6 +94,7 @@ impl Config {
             after_seconds: self.after_seconds,
             voices: self.voices.clone(),
             buttons_overlay: self.buttons_overlay,
+            speed_overlay: self.speed_overlay,
             local_folders: self.local_folders.clone(),
         }
     }
@@ -117,6 +123,7 @@ impl Config {
             _ => "all".into(),
         };
         self.buttons_overlay = update.buttons_overlay;
+        self.speed_overlay = update.speed_overlay;
         self.local_folders = update
             .local_folders
             .into_iter()
