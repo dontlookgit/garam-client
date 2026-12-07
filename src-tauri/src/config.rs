@@ -33,6 +33,8 @@ pub struct Config {
     pub buttons_overlay: bool,
     /// Show the in-game speed graph (velocity, accuracy limit, shots, tagging).
     pub speed_overlay: bool,
+    /// Show the overlays in a Garam window instead of over the game.
+    pub overlay_window: bool,
     /// Extra folders scanned for local `.dem` files.
     pub local_folders: Vec<String>,
 }
@@ -53,6 +55,7 @@ impl Default for Config {
             voices: "all".into(),
             buttons_overlay: true,
             speed_overlay: true,
+            overlay_window: false,
             local_folders: Vec::new(),
         }
     }
@@ -76,6 +79,8 @@ pub struct PublicConfig {
     pub buttons_overlay: bool,
     #[serde(default)]
     pub speed_overlay: bool,
+    #[serde(default)]
+    pub overlay_window: bool,
     pub local_folders: Vec<String>,
 }
 
@@ -95,6 +100,7 @@ impl Config {
             voices: self.voices.clone(),
             buttons_overlay: self.buttons_overlay,
             speed_overlay: self.speed_overlay,
+            overlay_window: self.overlay_window,
             local_folders: self.local_folders.clone(),
         }
     }
@@ -124,6 +130,7 @@ impl Config {
         };
         self.buttons_overlay = update.buttons_overlay;
         self.speed_overlay = update.speed_overlay;
+        self.overlay_window = update.overlay_window;
         self.local_folders = update
             .local_folders
             .into_iter()

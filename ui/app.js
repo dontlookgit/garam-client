@@ -918,6 +918,7 @@ async function renderSettings(view) {
   );
   const overlay = h("input", { type: "checkbox", checked: c.buttonsOverlay });
   const speedOverlay = h("input", { type: "checkbox", checked: c.speedOverlay });
+  const overlayWindow = h("input", { type: "checkbox", checked: c.overlayWindow });
   let folders = [...c.localFolders];
   const folderList = h("div", { class: "folders" });
   const drawFolders = () =>
@@ -950,6 +951,7 @@ async function renderSettings(view) {
           voices: voices.value,
           buttonsOverlay: overlay.checked,
           speedOverlay: speedOverlay.checked,
+          overlayWindow: overlayWindow.checked,
           localFolders: folders,
         },
       });
@@ -1009,6 +1011,14 @@ async function renderSettings(view) {
       h("label", { class: "row" }, overlay, h("span", { class: "muted" }, "Show the watched player's keys in CS2")),
       h("label", {}, "Speed graph"),
       h("label", { class: "row" }, speedOverlay, h("span", { class: "muted" }, "Velocity, accuracy limit, shots and tagging along the bottom of the screen")),
+      h("label", {}, "Overlay window"),
+      h(
+        "div",
+        { class: "row" },
+        h("label", { class: "row" }, overlayWindow, h("span", { class: "muted" }, "Show the keystrokes, speed graph and voice in a separate Garam window instead of in CS2")),
+        h("button", { class: "btn small", onclick: () => invoke("open_overlay_window").catch(fail) }, "Open window"),
+      ),
+      h("div", { class: "hint" }, "The window opens when you watch a demo. The playback controls stay in CS2."),
     ),
     h("h3", {}, "Demo folders"),
     h("div", { class: "sub" }, "Scanned in “On this PC”, besides CS2's replays folder."),

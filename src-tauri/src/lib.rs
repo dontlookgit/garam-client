@@ -520,9 +520,15 @@ async fn watch(
         voices: VoiceMode::parse(&config.voices),
         buttons_overlay: config.buttons_overlay,
         speed_overlay: config.speed_overlay,
+        overlay_window: config.overlay_window,
     };
     let actions = playback::build(&mode, highlights.as_ref(), options).map_err(anyhow_err)?;
     let actions_path = actions.write(&demo).map_err(anyhow_err)?;
+    if config.overlay_window {
+        if let Err(error) = show_overlay_window(&app, false) {
+            eprintln!("overlay window: {error:#}");
+        }
+    }
     let demo_arg = demo.to_string_lossy().replace('\\', "/");
 
     let ours = state.game.lock().map_err(err)?.is_some();
@@ -578,6 +584,38 @@ async fn watch(
     Ok("CS2 is starting".into())
 }
 
+// ---- Overlay window -----------------------------------------------------------
+
+/// Opens the window the overlays are drawn in when they are not drawn over
+/// the game, or brings it forward when `focus` is set.
+fn show_overlay_window(app: &AppHandle, focus: bool) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window("overlay") {
+        if focus {
+            let _ = window.unminimize();
+            window.set_focus()?;
+        }
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(app, "overlay", tauri::WebviewUrl::App("overlay.html".into()))
+        .title("Garam overlays")
+        .inner_size(640.0, 460.0)
+        .min_inner_size(380.0, 280.0)
+        .focused(focus)
+        .build()?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn open_overlay_window(app: AppHandle) -> CmdResult<()> {
+    show_overlay_window(&app, true).map_err(err)
+}
+
+/// The overlay state the plugin sent last, for a window that just opened.
+#[tauri::command]
+fn overlay_state(state: State<'_, AppState>) -> Option<Value> {
+    state.link.overlay_states().borrow().clone()
+}
+
 #[tauri::command]
 fn open_cache_folder() -> CmdResult<String> {
     let dir = config::demo_cache_dir();
@@ -605,6 +643,17 @@ pub fn run() {
                     }
                 }
             }
+            // Forwards the plugin's overlay state to the overlay window, if open.
+            let mut overlay_states = link.overlay_states();
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                while overlay_states.changed().await.is_ok() {
+                    let state = overlay_states.borrow_and_update().clone();
+                    if handle.get_webview_window("overlay").is_some() {
+                        let _ = handle.emit_to("overlay", "overlay-state", state);
+                    }
+                }
+            });
             app.manage(AppState {
                 config: Mutex::new(config),
                 link,
@@ -633,6 +682,8 @@ pub fn run() {
             remove_plugin,
             watch,
             open_cache_folder,
+            open_overlay_window,
+            overlay_state,
             app_info,
         ])
         .run(tauri::generate_context!())
