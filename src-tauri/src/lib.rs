@@ -472,6 +472,7 @@ async fn watch(
         after_seconds: config.after_seconds as i64,
         voices: VoiceMode::parse(&config.voices),
         buttons_overlay: config.buttons_overlay,
+        speed_overlay: config.speed_overlay,
     };
     let actions = playback::build(&mode, highlights.as_ref(), options).map_err(anyhow_err)?;
     let actions_path = actions.write(&demo).map_err(anyhow_err)?;

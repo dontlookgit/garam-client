@@ -1,0 +1,1074 @@
+diff --git a/cs2-server-plugin/cs2-server-plugin/Makefile b/cs2-server-plugin/cs2-server-plugin/Makefile
+index a7c5980..796d671 100644
+--- a/cs2-server-plugin/cs2-server-plugin/Makefile
++++ b/cs2-server-plugin/cs2-server-plugin/Makefile
+@@ -50,6 +50,7 @@ SRC_FILES = main.cpp \
+ 			overlay_linux.cpp \
+ 			buttons_overlay.cpp \
+ 			buttons_overlay_target.cpp \
++			speed_overlay.cpp \
+ 			playback_overlay.cpp \
+ 			playback_overlay_linux.cpp \
+ 			playback_seek.cpp \
+@@ -103,6 +104,8 @@ SRC_FILES = main.cpp \
+ 			./commands/csdm_cameras.cpp \
+ 			./cvars/csdm_buttons_overlay.cpp \
+ 			./cvars/csdm_buttons_overlay_pos.cpp \
++			./cvars/csdm_speed_overlay.cpp \
++			./cvars/csdm_speed_overlay_pos.cpp \
+ 			./cvars/csdm_playback_overlay_pos.cpp \
+ 			./cvars/csdm_voice_indicator.cpp \
+ 			./cvars/csdm_voice_indicator_pos.cpp \
+diff --git a/cs2-server-plugin/cs2-server-plugin/commands/csdm_info.cpp b/cs2-server-plugin/cs2-server-plugin/commands/csdm_info.cpp
+index 122ca9d..e6a3737 100644
+--- a/cs2-server-plugin/cs2-server-plugin/commands/csdm_info.cpp
++++ b/cs2-server-plugin/cs2-server-plugin/commands/csdm_info.cpp
+@@ -1,4 +1,5 @@
+ #include "buttons_overlay_target.h"
++#include "speed_overlay.h"
+ #include "cdll_interfaces.h"
+ #include "convars.h"
+ #include "icvar.h"
+@@ -30,6 +31,7 @@ CON_COMMAND(csdm_info, "Prints CS:DM plugin info") {
+     LogNetMessagesState();
+     LogUserCommandsState();
+     LogButtonsOverlayTargetState();
++    LogSpeedOverlayState();
+     LogPlayerControllersState();
+     LogReplacedPlayerNamesState();
+     LogVoiceActivityState();
+diff --git a/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj b/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj
+index 0afed9a..de11574 100644
+--- a/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj
++++ b/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj
+@@ -187,7 +187,9 @@ del *.pdb</Command>
+     <ClInclude Include="ui\overlay_font.h" />
+     <ClInclude Include="buttons_overlay.h" />
+     <ClInclude Include="buttons_overlay_target.h" />
++    <ClInclude Include="speed_overlay.h" />
+     <ClInclude Include="ui\buttons_panel.h" />
++    <ClInclude Include="ui\speed_panel.h" />
+     <ClInclude Include="clock.h" />
+     <ClInclude Include="maths.h" />
+     <ClInclude Include="ui\overlay_palette.h" />
+@@ -250,7 +252,9 @@ del *.pdb</Command>
+     <ClCompile Include="ui\overlay_font.cpp" />
+     <ClCompile Include="buttons_overlay.cpp" />
+     <ClCompile Include="buttons_overlay_target.cpp" />
++    <ClCompile Include="speed_overlay.cpp" />
+     <ClCompile Include="ui\buttons_panel.cpp" />
++    <ClCompile Include="ui\speed_panel.cpp" />
+     <ClCompile Include="playback_overlay.cpp" />
+     <ClCompile Include="playback_overlay_windows.cpp" />
+     <ClCompile Include="playback_seek.cpp" />
+@@ -319,6 +323,8 @@ del *.pdb</Command>
+     <ClCompile Include="commands\csdm_unlock_player.cpp" />
+     <ClCompile Include="commands\csdm_cameras.cpp" />
+     <ClCompile Include="cvars\csdm_buttons_overlay.cpp" />
++    <ClCompile Include="cvars\csdm_speed_overlay.cpp" />
++    <ClCompile Include="cvars\csdm_speed_overlay_pos.cpp" />
+     <ClCompile Include="cvars\csdm_match_timeline.cpp" />
+     <ClCompile Include="cvars\csdm_round_timeline.cpp" />
+     <ClCompile Include="cvars\csdm_round_timeline_spectated_only.cpp" />
+diff --git a/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj.filters b/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj.filters
+index e8fa775..618a3e6 100644
+--- a/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj.filters
++++ b/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj.filters
+@@ -51,6 +51,9 @@
+     <ClInclude Include="buttons_overlay_target.h">
+       <Filter>Header Files</Filter>
+     </ClInclude>
++    <ClInclude Include="speed_overlay.h">
++      <Filter>Header Files</Filter>
++    </ClInclude>
+     <ClInclude Include="playback_overlay.h">
+       <Filter>Header Files</Filter>
+     </ClInclude>
+@@ -69,6 +72,9 @@
+     <ClInclude Include="ui\buttons_panel.h">
+       <Filter>Header Files\ui</Filter>
+     </ClInclude>
++    <ClInclude Include="ui\speed_panel.h">
++      <Filter>Header Files\ui</Filter>
++    </ClInclude>
+     <ClInclude Include="clock.h">
+       <Filter>Header Files</Filter>
+     </ClInclude>
+@@ -200,6 +206,9 @@
+     <ClCompile Include="buttons_overlay_target.cpp">
+       <Filter>Source Files</Filter>
+     </ClCompile>
++    <ClCompile Include="speed_overlay.cpp">
++      <Filter>Source Files</Filter>
++    </ClCompile>
+     <ClCompile Include="ui\overlay_font.cpp">
+       <Filter>Source Files\ui</Filter>
+     </ClCompile>
+@@ -230,6 +239,9 @@
+     <ClCompile Include="ui\buttons_panel.cpp">
+       <Filter>Source Files\ui</Filter>
+     </ClCompile>
++    <ClCompile Include="ui\speed_panel.cpp">
++      <Filter>Source Files\ui</Filter>
++    </ClCompile>
+     <ClCompile Include="ui\playback_panel.cpp">
+       <Filter>Source Files\ui</Filter>
+     </ClCompile>
+@@ -317,6 +329,12 @@
+     <ClCompile Include="cvars\csdm_buttons_overlay_pos.cpp">
+       <Filter>Source Files</Filter>
+     </ClCompile>
++    <ClCompile Include="cvars\csdm_speed_overlay.cpp">
++      <Filter>Source Files</Filter>
++    </ClCompile>
++    <ClCompile Include="cvars\csdm_speed_overlay_pos.cpp">
++      <Filter>Source Files</Filter>
++    </ClCompile>
+     <ClCompile Include="cvars\csdm_voice_indicator_pos.cpp">
+       <Filter>Source Files</Filter>
+     </ClCompile>
+diff --git a/cs2-server-plugin/cs2-server-plugin/cvars/csdm_speed_overlay.cpp b/cs2-server-plugin/cs2-server-plugin/cvars/csdm_speed_overlay.cpp
+new file mode 100644
+index 0000000..7041b4c
+--- /dev/null
++++ b/cs2-server-plugin/cs2-server-plugin/cvars/csdm_speed_overlay.cpp
+@@ -0,0 +1,17 @@
++#include "icvar.h"
++#include "log.h"
++#include "speed_overlay.h"
++
++static void OnSpeedOverlayChanged(CConVar<bool>* convar, CSplitScreenSlot slot, const bool* newValue,
++                                  const bool* oldValue) {
++    bool isEnabled = *newValue;
++    ResetSpeedOverlay();
++    SetSpeedOverlayVisible(isEnabled);
++    Log("Speed overlay %s", isEnabled ? "enabled" : "disabled");
++}
++
++static CConVar<bool> csdm_speed_overlay(
++    "csdm_speed_overlay", FCVAR_RELEASE,
++    "Draws a speed graph of the currently spectated player with their weapon's accuracy limit, their shots and when "
++    "they are slowed by a hit, 0 to hide it, 1 to show it.",
++    false, OnSpeedOverlayChanged);
+diff --git a/cs2-server-plugin/cs2-server-plugin/cvars/csdm_speed_overlay_pos.cpp b/cs2-server-plugin/cs2-server-plugin/cvars/csdm_speed_overlay_pos.cpp
+new file mode 100644
+index 0000000..12abaef
+--- /dev/null
++++ b/cs2-server-plugin/cs2-server-plugin/cvars/csdm_speed_overlay_pos.cpp
+@@ -0,0 +1,16 @@
++#include "icvar.h"
++#include "log.h"
++#include "speed_overlay.h"
++
++static void OnSpeedOverlayPosChanged(CConVar<Vector2D>* convar, CSplitScreenSlot slot, const Vector2D* newValue,
++                                     const Vector2D* oldValue) {
++    SetSpeedOverlayPosition(newValue->x, newValue->y);
++    Log("Speed overlay moved to %.3f %.3f", newValue->x, newValue->y);
++}
++
++static CConVar<Vector2D> csdm_speed_overlay_pos(
++    "csdm_speed_overlay_pos", FCVAR_RELEASE,
++    "Position of the speed graph's bottom center as fractions of the screen size, \"x y\" from 0 0 (top left) to 1 1 "
++    "(bottom right).",
++    Vector2D(speedOverlayDefaultFractionX, speedOverlayDefaultFractionY), true, Vector2D(0.f, 0.f), true,
++    Vector2D(1.f, 1.f), OnSpeedOverlayPosChanged);
+diff --git a/cs2-server-plugin/cs2-server-plugin/main.cpp b/cs2-server-plugin/cs2-server-plugin/main.cpp
+index 89a16a9..94f287e 100644
+--- a/cs2-server-plugin/cs2-server-plugin/main.cpp
++++ b/cs2-server-plugin/cs2-server-plugin/main.cpp
+@@ -8,6 +8,7 @@
+ #include <thread>
+ 
+ #include "buttons_overlay_target.h"
++#include "speed_overlay.h"
+ #include "cdll_interfaces.h"
+ #include "gameinfo.h"
+ #include "icvar.h"
+@@ -246,6 +247,7 @@ void NewFrameStageNotify(void* thisptr, ClientFrameStage_t stage) {
+         ResetUserCommandsState();
+         ResetSpectatedPlayer();
+         ResetButtonsOverlayTarget();
++        ResetSpeedOverlay();
+         ResetPlayerVoicesState();
+         ResetReplacedPlayerNames();
+         ResetPlaybackSpectatedPlayer();
+@@ -262,6 +264,7 @@ void NewFrameStageNotify(void* thisptr, ClientFrameStage_t stage) {
+ 
+     RefreshSpectatedPlayer();
+     UpdateButtonsOverlayTarget(newTick);
++    UpdateSpeedOverlay(newTick);
+     UpdatePlayerVoicesState();
+     UpdatePlaybackSpectatedPlayer();
+     UpdatePlaybackPlayerLock(newTick);
+diff --git a/cs2-server-plugin/cs2-server-plugin/overlay_windows.cpp b/cs2-server-plugin/cs2-server-plugin/overlay_windows.cpp
+index 62efcff..73619a5 100644
+--- a/cs2-server-plugin/cs2-server-plugin/overlay_windows.cpp
++++ b/cs2-server-plugin/cs2-server-plugin/overlay_windows.cpp
+@@ -11,6 +11,7 @@
+ #include <vector>
+ 
+ #include "buttons_overlay.h"
++#include "speed_overlay.h"
+ #include "imgui.h"
+ #include "imgui_impl_dx11.h"
+ #include "imgui_impl_win32.h"
+@@ -477,6 +478,7 @@ static void BuildOverlayFrame() {
+ 
+     ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+     ButtonsOverlayDrawFrame(displaySize.x, displaySize.y);
++    SpeedOverlayDrawFrame(displaySize.x, displaySize.y);
+     PlaybackOverlayDrawFrame();
+     VoiceIndicatorDrawFrame();
+     ImVec2 playbackPanelPosition;
+diff --git a/cs2-server-plugin/cs2-server-plugin/player_controllers.cpp b/cs2-server-plugin/cs2-server-plugin/player_controllers.cpp
+index b41f171..5a62737 100644
+--- a/cs2-server-plugin/cs2-server-plugin/player_controllers.cpp
++++ b/cs2-server-plugin/cs2-server-plugin/player_controllers.cpp
+@@ -312,6 +312,102 @@ bool GetPlayerPawnPosition(int controllerEntityIndex, uint64_t steamId, PawnPosi
+     return true;
+ }
+ 
++// Reads a field of an entity instance, false when the field is unknown or its memory can't be read.
++template <typename T>
++static bool ReadInstanceField(const void* instance, SchemaFieldId field, T* value) {
++    int offset = GetSchemaOffset(field);
++    if (offset == -1 || instance == NULL) {
++        return false;
++    }
++
++    const T* member = (const T*)((const uint8_t*)instance + offset);
++    if (!IsReadableMemory(member, sizeof(T))) {
++        return false;
++    }
++
++    *value = *member;
++
++    return true;
++}
++
++// The item definition index of the pawn's active weapon, 0 when it can't be read. Read through
++// m_AttributeManager.m_Item rather than the weapon's designer name, which is shared by some weapons (the M4A1-S is a
++// weapon_m4a1 for example).
++static int ReadActiveWeaponDefinitionIndex(uint8_t* entitySystem, const CEntityIdentity* pawn) {
++    const uint8_t* weaponServices = NULL;
++    if (!ReadInstanceField(pawn->m_pInstance, FIELD_PAWN_WEAPON_SERVICES, &weaponServices) ||
++        !IsPlausiblePointer(weaponServices)) {
++        return 0;
++    }
++
++    CEntityHandle weaponHandle;
++    if (!ReadInstanceField(weaponServices, FIELD_ACTIVE_WEAPON, &weaponHandle) || !weaponHandle.IsValid()) {
++        return 0;
++    }
++
++    CEntityIdentity* weapon = GetEntityIdentity(entitySystem, weaponHandle.GetEntryIndex());
++    if (weapon == NULL || !IsPlausiblePointer(weapon->m_pInstance)) {
++        return 0;
++    }
++
++    int managerOffset = GetSchemaOffset(FIELD_ECON_ATTRIBUTE_MANAGER);
++    int itemOffset = GetSchemaOffset(FIELD_ATTRIBUTE_CONTAINER_ITEM);
++    if (managerOffset == -1 || itemOffset == -1) {
++        return 0;
++    }
++
++    // m_AttributeManager and m_Item are embedded structs, so their offsets add up.
++    const uint8_t* item = (const uint8_t*)weapon->m_pInstance + managerOffset + itemOffset;
++    uint16_t definitionIndex = 0;
++    if (!ReadInstanceField(item, FIELD_ITEM_DEFINITION_INDEX, &definitionIndex)) {
++        return 0;
++    }
++
++    return definitionIndex;
++}
++
++bool GetPlayerPawnCombatState(int controllerEntityIndex, uint64_t steamId, PawnCombatState* state) {
++    state->velocityModifier = -1.f;
++    state->shotsFired = -1;
++    state->isScoped = false;
++    state->weaponDefinitionIndex = 0;
++
++    uint8_t* entitySystem = GetEntitySystem();
++    if (entitySystem == NULL || !ResolveSchemaFields()) {
++        return false;
++    }
++
++    CEntityIdentity* controller = FindPlayerControllerInEntitySystem(entitySystem, controllerEntityIndex, steamId);
++    if (controller == NULL) {
++        return false;
++    }
++
++    CEntityIdentity* pawn = FindPawnOfController(entitySystem, controller);
++    if (pawn == NULL || !IsPlausiblePointer(pawn->m_pInstance)) {
++        return false;
++    }
++
++    float velocityModifier;
++    if (ReadInstanceField(pawn->m_pInstance, FIELD_PAWN_VELOCITY_MODIFIER, &velocityModifier) &&
++        velocityModifier >= 0.f && velocityModifier <= 1.f) {
++        state->velocityModifier = velocityModifier;
++    }
++
++    int32_t shotsFired;
++    if (ReadInstanceField(pawn->m_pInstance, FIELD_PAWN_SHOTS_FIRED, &shotsFired) && shotsFired >= 0) {
++        state->shotsFired = shotsFired;
++    }
++
++    bool isScoped;
++    if (ReadInstanceField(pawn->m_pInstance, FIELD_PAWN_IS_SCOPED, &isScoped)) {
++        state->isScoped = isScoped;
++    }
++
++    state->weaponDefinitionIndex = ReadActiveWeaponDefinitionIndex(entitySystem, pawn);
++
++    return true;
++}
++
+ int ListPlayerControllers(PlayerController* controllers, int maxCount) {
+     uint8_t* entitySystem = GetEntitySystem();
+     if (entitySystem == NULL || !ResolveSchemaFields()) {
+diff --git a/cs2-server-plugin/cs2-server-plugin/player_controllers.h b/cs2-server-plugin/cs2-server-plugin/player_controllers.h
+index bc70cea..541759f 100644
+--- a/cs2-server-plugin/cs2-server-plugin/player_controllers.h
++++ b/cs2-server-plugin/cs2-server-plugin/player_controllers.h
+@@ -40,6 +40,17 @@ void ResetSpectatedPlayer();
+ // controller.
+ bool GetPlayerPawnPosition(int controllerEntityIndex, uint64_t steamId, PawnPosition* position);
+ 
++// What the speed overlay reads from a player's pawn besides its position. Each field the schema doesn't have is left
++// at its "unknown" value.
++struct PawnCombatState {
++    float velocityModifier;   // 1 when not slowed, lower right after being hit, -1 when unknown.
++    int shotsFired;           // Shots of the current burst, back to 0 when the player stops firing, -1 when unknown.
++    bool isScoped;
++    int weaponDefinitionIndex;  // Item definition index of the active weapon, 0 when unknown.
++};
++
++bool GetPlayerPawnCombatState(int controllerEntityIndex, uint64_t steamId, PawnCombatState* state);
++
+ int ListPlayerControllers(PlayerController* controllers, int maxCount);
+ const PlayerController* FindControllerBySteamId(const PlayerController* controllers, int count, uint64_t steamId);
+ const PlayerController* FindControllerBySlot(const PlayerController* controllers, int count, int slot);
+diff --git a/cs2-server-plugin/cs2-server-plugin/schema.h b/cs2-server-plugin/cs2-server-plugin/schema.h
+index 5a3c153..14f8538 100644
+--- a/cs2-server-plugin/cs2-server-plugin/schema.h
++++ b/cs2-server-plugin/cs2-server-plugin/schema.h
+@@ -22,7 +22,15 @@ class ISchemaSystem;
+     X(TEAM_NUM, "CBaseEntity", "m_iTeamNum", true)                                              \
+     X(PAWN_IS_ALIVE, "CCSPlayerController", "m_bPawnIsAlive", true)                             \
+     X(GAME_SCENE_NODE, "CBaseEntity", "m_pGameSceneNode", true)                                 \
+-    X(SCENE_NODE_ABS_ORIGIN, "CGameSceneNode", "m_vecAbsOrigin", true)
++    X(SCENE_NODE_ABS_ORIGIN, "CGameSceneNode", "m_vecAbsOrigin", true)                          \
++    X(PAWN_VELOCITY_MODIFIER, "CCSPlayerPawn", "m_flVelocityModifier", true)                    \
++    X(PAWN_SHOTS_FIRED, "CCSPlayerPawn", "m_iShotsFired", true)                                 \
++    X(PAWN_IS_SCOPED, "CCSPlayerPawn", "m_bIsScoped", true)                                     \
++    X(PAWN_WEAPON_SERVICES, "CBasePlayerPawn", "m_pWeaponServices", true)                       \
++    X(ACTIVE_WEAPON, "CPlayer_WeaponServices", "m_hActiveWeapon", true)                         \
++    X(ECON_ATTRIBUTE_MANAGER, "CEconEntity", "m_AttributeManager", true)                        \
++    X(ATTRIBUTE_CONTAINER_ITEM, "CAttributeContainer", "m_Item", true)                          \
++    X(ITEM_DEFINITION_INDEX, "CEconItemView", "m_iItemDefinitionIndex", true)
+ 
+ enum SchemaFieldId {
+ #define SCHEMA_FIELD_ID(id, className, fieldName, isOptional) FIELD_##id,
+diff --git a/cs2-server-plugin/cs2-server-plugin/speed_overlay.cpp b/cs2-server-plugin/cs2-server-plugin/speed_overlay.cpp
+new file mode 100644
+index 0000000..00372b0
+--- /dev/null
++++ b/cs2-server-plugin/cs2-server-plugin/speed_overlay.cpp
+@@ -0,0 +1,393 @@
++#include "speed_overlay.h"
++
++#include <atomic>
++#include <cmath>
++#include <cstdint>
++#include <mutex>
++
++#include "log.h"
++#include "maths.h"
++#include "player_controllers.h"
++#include "plugin.h"
++
++#ifdef _WIN32
++#include "overlay.h"
++#include "ui/speed_panel.h"
++#else
++// Linux draws its panels in the Vulkan layer, which has no speed panel: the graph is still tracked so csdm_info
++// reports it, but nothing is drawn.
++constexpr int speedPanelMaxSamples = 256;
++#endif
++
++constexpr float TICKS_PER_SECOND = 64.f;
++// Speed is the slope of a line fitted through the positions of this many last ticks: short enough for the dot of a
++// shot to show the speed the shot was fired at, long enough to smooth out the interpolation the positions are read at,
++// which takes them at a varying point between two ticks.
++constexpr int SPEED_WINDOW_TICKS = 8;
++// Positions kept, one per frame that reached a new tick.
++constexpr int MAX_POSITIONS = 16;
++// No speed until the positions span this many ticks.
++constexpr int MIN_SPEED_SPAN_TICKS = 4;
++// Positions of this many ticks of normal playback after a seek or a new player are dropped: the pawn's interpolation
++// still starts from where it was before, which would show as a spike.
++constexpr int WARMUP_TICKS = 16;
++// Beyond this gap between two positions, the playback was seeked or is fast-forwarding to the seeked tick rather than
++// playing, which reads positions the pawn's interpolation hasn't caught up with.
++constexpr int MAX_SAMPLE_GAP_TICKS = 8;
++// Above sv_maxvelocity: a pawn covering more ground than this was teleported, by a respawn for example.
++constexpr float MAX_PLAYER_SPEED = 5000.f;
++// The game moves a weapon from accurate to inaccurate at this fraction of the speed the player can run with it.
++constexpr float ACCURATE_SPEED_FRACTION = 0.34f;
++// A velocity modifier under this counts as being slowed by a hit, the tag stays this long after it recovered.
++constexpr float TAGGED_VELOCITY_MODIFIER = 0.98f;
++constexpr int TAG_LINGER_TICKS = 24;
++
++struct WeaponSpeed {
++    int definitionIndex;
++    const char* name;
++    float maxSpeed;
++    float scopedMaxSpeed;  // 0 when the weapon has no scope.
++};
++
++// Max speeds from the weapons' vdata (m_flMaxSpeed). Knives, grenades and the C4 aren't listed: they have no
++// accuracy limit.
++static const WeaponSpeed weaponSpeeds[] = {
++    {1, "Desert Eagle", 230.f, 0.f},
++    {2, "Dual Berettas", 240.f, 0.f},
++    {3, "Five-SeveN", 240.f, 0.f},
++    {4, "Glock-18", 240.f, 0.f},
++    {7, "AK-47", 215.f, 0.f},
++    {8, "AUG", 220.f, 150.f},
++    {9, "AWP", 200.f, 100.f},
++    {10, "FAMAS", 220.f, 0.f},
++    {11, "G3SG1", 215.f, 120.f},
++    {13, "Galil AR", 215.f, 0.f},
++    {14, "M249", 195.f, 0.f},
++    {16, "M4A4", 225.f, 0.f},
++    {17, "MAC-10", 240.f, 0.f},
++    {19, "P90", 230.f, 0.f},
++    {23, "MP5-SD", 235.f, 0.f},
++    {24, "UMP-45", 230.f, 0.f},
++    {25, "XM1014", 215.f, 0.f},
++    {26, "PP-Bizon", 240.f, 0.f},
++    {27, "MAG-7", 225.f, 0.f},
++    {28, "Negev", 150.f, 0.f},
++    {29, "Sawed-Off", 210.f, 0.f},
++    {30, "Tec-9", 240.f, 0.f},
++    {31, "Zeus x27", 220.f, 0.f},
++    {32, "P2000", 240.f, 0.f},
++    {33, "MP7", 220.f, 0.f},
++    {34, "MP9", 240.f, 0.f},
++    {35, "Nova", 220.f, 0.f},
++    {36, "P250", 240.f, 0.f},
++    {38, "SCAR-20", 215.f, 120.f},
++    {39, "SG 553", 210.f, 150.f},
++    {40, "SSG 08", 230.f, 230.f},
++    {60, "M4A1-S", 225.f, 0.f},
++    {61, "USP-S", 240.f, 0.f},
++    {63, "CZ75-Auto", 240.f, 0.f},
++    {64, "R8 Revolver", 220.f, 0.f},
++};
++
++static const WeaponSpeed* FindWeaponSpeed(int definitionIndex) {
++    for (const WeaponSpeed& weapon : weaponSpeeds) {
++        if (weapon.definitionIndex == definitionIndex) {
++            return &weapon;
++        }
++    }
++
++    return NULL;
++}
++
++static float GetAccurateSpeedLimit(const WeaponSpeed* weapon, bool isScoped) {
++    if (weapon == NULL) {
++        return 0.f;
++    }
++
++    float maxSpeed = isScoped && weapon->scopedMaxSpeed > 0.f ? weapon->scopedMaxSpeed : weapon->maxSpeed;
++
++    return maxSpeed * ACCURATE_SPEED_FRACTION;
++}
++
++struct PositionSample {
++    int tick;
++    float x;
++    float y;
++};
++
++struct GraphSample {
++    int tick;
++    float speed;
++    float limit;
++    bool isTagged;
++    uint8_t shots;
++};
++
++static std::atomic<bool> isOverlayVisible{false};
++static std::atomic<float> panelFractionX{speedOverlayDefaultFractionX};
++static std::atomic<float> panelFractionY{speedOverlayDefaultFractionY};
++
++// Only touched on the game's main thread.
++static int targetControllerEntityIndex = 0;
++static uint64_t targetSteamId = 0;
++static PositionSample positions[MAX_POSITIONS];
++static int positionCount = 0;
++static int newestPositionIndex = 0;
++static bool isWarmingUp = false;
++static int warmupStartTick = 0;
++static int warmupLastTick = 0;
++static int previousShotsFired = -1;
++static int ticksSinceTagEnded = TAG_LINGER_TICKS;
++static bool isInTag = false;
++
++// Written on the main thread, read by the render thread.
++static std::mutex graphMutex;
++static GraphSample graph[speedPanelMaxSamples];
++static int graphCount = 0;
++static int newestGraphIndex = 0;
++static float currentSpeed = 0.f;
++static float currentLimit = 0.f;
++static const char* currentWeaponName = NULL;
++static bool isTagShown = false;
++static float lowestVelocityModifier = 1.f;
++
++static void ClearGraph() {
++    std::lock_guard<std::mutex> lock(graphMutex);
++    graphCount = 0;
++    currentSpeed = 0.f;
++    currentLimit = 0.f;
++    currentWeaponName = NULL;
++    isTagShown = false;
++    lowestVelocityModifier = 1.f;
++}
++
++static void ClearHistory() {
++    positionCount = 0;
++    isWarmingUp = false;
++    previousShotsFired = -1;
++    isInTag = false;
++    ticksSinceTagEnded = TAG_LINGER_TICKS;
++    ClearGraph();
++}
++
++void ResetSpeedOverlay() {
++    targetControllerEntityIndex = 0;
++    targetSteamId = 0;
++    ClearHistory();
++}
++
++static float GetHorizontalDistance(const PositionSample& sample, const PositionSample& otherSample) {
++    float deltaX = otherSample.x - sample.x;
++    float deltaY = otherSample.y - sample.y;
++
++    return sqrtf(deltaX * deltaX + deltaY * deltaY);
++}
++
++// Adds the pawn's position and returns its speed over the window, -1 while there aren't two positions yet.
++static float AddPosition(const PositionSample& sample) {
++    if (positionCount > 0) {
++        const PositionSample& newest = positions[newestPositionIndex];
++        int elapsedTicks = sample.tick - newest.tick;
++        if (elapsedTicks <= 0 || elapsedTicks > MAX_SAMPLE_GAP_TICKS ||
++            GetHorizontalDistance(newest, sample) > MAX_PLAYER_SPEED * elapsedTicks / TICKS_PER_SECOND) {
++            ClearHistory();
++        }
++    }
++
++    if (positionCount == 0) {
++        int elapsedTicks = sample.tick - warmupLastTick;
++        warmupLastTick = sample.tick;
++        if (!isWarmingUp || elapsedTicks < 0 || elapsedTicks > MAX_SAMPLE_GAP_TICKS) {
++            isWarmingUp = true;
++            warmupStartTick = sample.tick;
++            return -1.f;
++        }
++        if (sample.tick - warmupStartTick < WARMUP_TICKS) {
++            return -1.f;
++        }
++    }
++
++    newestPositionIndex = (newestPositionIndex + 1) % MAX_POSITIONS;
++    positions[newestPositionIndex] = sample;
++    if (positionCount < MAX_POSITIONS) {
++        positionCount++;
++    }
++
++    // Least squares fit of x and y against the tick, over the positions within the window.
++    double sumT = 0, sumX = 0, sumY = 0, sumTT = 0, sumTX = 0, sumTY = 0;
++    int count = 0;
++    int spanTicks = 0;
++    for (int i = 0; i < positionCount; i++) {
++        const PositionSample& position = positions[(newestPositionIndex - i + MAX_POSITIONS) % MAX_POSITIONS];
++        int ticksAgo = sample.tick - position.tick;
++        if (ticksAgo > SPEED_WINDOW_TICKS) {
++            break;
++        }
++
++        double t = -ticksAgo;
++        sumT += t;
++        sumX += position.x;
++        sumY += position.y;
++        sumTT += t * t;
++        sumTX += t * position.x;
++        sumTY += t * position.y;
++        count++;
++        spanTicks = ticksAgo;
++    }
++
++    double denominator = count * sumTT - sumT * sumT;
++    // Right after a seek the pawn's interpolation is still settling, a fit over a couple of ticks would show a spike.
++    if (count < 3 || spanTicks < MIN_SPEED_SPAN_TICKS || denominator <= 0.0) {
++        return -1.f;
++    }
++
++    double slopeX = (count * sumTX - sumT * sumX) / denominator;
++    double slopeY = (count * sumTY - sumT * sumY) / denominator;
++
++    return (float)(sqrt(slopeX * slopeX + slopeY * slopeY) * TICKS_PER_SECOND);
++}
++
++// Shots fired since the last frame. m_iShotsFired counts the shots of a burst and goes back to 0 when the player stops
++// firing, so a smaller non-zero count means a new burst began in between.
++static int CountNewShots(int shotsFired) {
++    int previous = previousShotsFired;
++    previousShotsFired = shotsFired;
++    if (shotsFired <= 0 || previous < 0) {
++        return 0;
++    }
++
++    int newShots = shotsFired > previous ? shotsFired - previous : (shotsFired < previous ? shotsFired : 0);
++
++    return newShots > 255 ? 255 : newShots;
++}
++
++static void UpdateTarget() {
++    SpectatedPlayer spectated;
++    bool isSpectatingSomeone = GetSpectatedPlayer(&spectated);
++    int controllerEntityIndex = isSpectatingSomeone ? spectated.controllerEntityIndex : 0;
++    uint64_t steamId = isSpectatingSomeone ? spectated.steamId : 0;
++    if (controllerEntityIndex == targetControllerEntityIndex && steamId == targetSteamId) {
++        return;
++    }
++
++    targetControllerEntityIndex = controllerEntityIndex;
++    targetSteamId = steamId;
++    ClearHistory();
++}
++
++void UpdateSpeedOverlay(int tick) {
++    if (!isOverlayVisible) {
++        return;
++    }
++
++    UpdateTarget();
++    if (targetControllerEntityIndex == 0) {
++        return;
++    }
++
++    // Paused, or more than one frame in the same tick: nothing moved.
++    if (positionCount > 0 && tick == positions[newestPositionIndex].tick) {
++        return;
++    }
++
++    PawnPosition position;
++    if (!GetPlayerPawnPosition(targetControllerEntityIndex, targetSteamId, &position)) {
++        ClearHistory();
++        return;
++    }
++
++    float speed = AddPosition({tick, position.x, position.y});
++    PawnCombatState combat;
++    GetPlayerPawnCombatState(targetControllerEntityIndex, targetSteamId, &combat);
++    int newShots = combat.shotsFired >= 0 ? CountNewShots(combat.shotsFired) : 0;
++    if (speed < 0.f) {
++        return;
++    }
++
++    const WeaponSpeed* weapon = FindWeaponSpeed(combat.weaponDefinitionIndex);
++    float limit = GetAccurateSpeedLimit(weapon, combat.isScoped);
++
++    bool isSlowed = combat.velocityModifier >= 0.f && combat.velocityModifier < TAGGED_VELOCITY_MODIFIER;
++    bool isNewTag = isSlowed && !isInTag;
++    if (isSlowed) {
++        isInTag = true;
++        ticksSinceTagEnded = 0;
++    } else if (isInTag) {
++        isInTag = false;
++    } else if (ticksSinceTagEnded < TAG_LINGER_TICKS) {
++        ticksSinceTagEnded += 1;
++    }
++
++    std::lock_guard<std::mutex> lock(graphMutex);
++    newestGraphIndex = (newestGraphIndex + 1) % speedPanelMaxSamples;
++    graph[newestGraphIndex] = {tick, speed, limit, isSlowed, (uint8_t)newShots};
++    if (graphCount < speedPanelMaxSamples) {
++        graphCount++;
++    }
++
++    currentSpeed = speed;
++    currentLimit = limit;
++    currentWeaponName = weapon != NULL ? weapon->name : NULL;
++    if (isNewTag) {
++        lowestVelocityModifier = combat.velocityModifier;
++    } else if (isSlowed && combat.velocityModifier < lowestVelocityModifier) {
++        lowestVelocityModifier = combat.velocityModifier;
++    }
++    isTagShown = isInTag || ticksSinceTagEnded < TAG_LINGER_TICKS;
++}
++
++void SetSpeedOverlayVisible(bool visible) { isOverlayVisible = visible; }
++
++bool IsSpeedOverlayVisible() { return isOverlayVisible; }
++
++void SetSpeedOverlayPosition(float fractionX, float fractionY) {
++    panelFractionX = ClampToRange(fractionX, 0.f, 1.f);
++    panelFractionY = ClampToRange(fractionY, 0.f, 1.f);
++}
++
++void LogSpeedOverlayState() {
++    std::lock_guard<std::mutex> lock(graphMutex);
++    Log("Speed overlay: %s, controller %d, speed %.0f, limit %.0f, weapon %s, %s", isOverlayVisible ? "shown" : "hidden",
++        targetControllerEntityIndex, currentSpeed, currentLimit, currentWeaponName != NULL ? currentWeaponName : "-",
++        isTagShown ? "tagged" : "not tagged");
++}
++
++#ifdef _WIN32
++void SpeedOverlayDrawFrame(float width, float height) {
++    if (!isOverlayVisible || !isPlaybackActive) {
++        return;
++    }
++
++    // Large enough to keep off the render thread's stack.
++    static SpeedPanelState state;
++    {
++        std::lock_guard<std::mutex> lock(graphMutex);
++        if (graphCount == 0) {
++            return;
++        }
++
++        int newestTick = graph[newestGraphIndex].tick;
++        state.sampleCount = 0;
++        for (int i = graphCount - 1; i >= 0; i--) {
++            const GraphSample& sample = graph[(newestGraphIndex - i + speedPanelMaxSamples) % speedPanelMaxSamples];
++            int ticksAgo = newestTick - sample.tick;
++            // Frames can skip ticks, so the ring may span more than the graph shows.
++            if (ticksAgo >= speedPanelMaxSamples) {
++                continue;
++            }
++            state.samples[state.sampleCount++] = {ticksAgo, sample.speed, sample.limit, sample.isTagged, sample.shots};
++        }
++        state.speed = currentSpeed;
++        state.limit = currentLimit;
++        state.weaponName = currentWeaponName;
++        state.isTagged = isTagShown;
++        state.slowedTo = lowestVelocityModifier;
++    }
++
++    state.fractionX = panelFractionX;
++    state.fractionY = panelFractionY;
++    state.backgroundOpacity = GetOverlayBackgroundOpacity();
++    state.scale = GetOverlayScale();
++    DrawSpeedPanel(state, ImVec2(width, height));
++}
++#endif
+diff --git a/cs2-server-plugin/cs2-server-plugin/speed_overlay.h b/cs2-server-plugin/cs2-server-plugin/speed_overlay.h
+new file mode 100644
+index 0000000..7aefd72
+--- /dev/null
++++ b/cs2-server-plugin/cs2-server-plugin/speed_overlay.h
+@@ -0,0 +1,28 @@
++#pragma once
++
++// A speed graph of the spectated player drawn at the bottom of the screen: their horizontal speed over the last
++// seconds, the speed under which their weapon is accurate as a dotted line, a dot for each shot and a tag while they
++// are slowed by a hit.
++
++// The panel is placed by its bottom center, as a fraction of the display size. The default sits above the playback
++// panel, which is centered against the bottom edge.
++constexpr float speedOverlayDefaultFractionX = 0.5f;
++constexpr float speedOverlayDefaultFractionY = 0.86f;
++
++void SetSpeedOverlayVisible(bool visible);
++bool IsSpeedOverlayVisible();
++
++void SetSpeedOverlayPosition(float fractionX, float fractionY);
++
++// Called every frame with the current demo tick, on the game's main thread.
++void UpdateSpeedOverlay(int tick);
++
++// Forgets the spectated player and the graph, when the playback stops or the overlay is toggled.
++void ResetSpeedOverlay();
++
++void LogSpeedOverlayState();
++
++#ifdef _WIN32
++// Called by the render thread for every overlay frame.
++void SpeedOverlayDrawFrame(float width, float height);
++#endif
+diff --git a/cs2-server-plugin/cs2-server-plugin/ui/speed_panel.cpp b/cs2-server-plugin/cs2-server-plugin/ui/speed_panel.cpp
+new file mode 100644
+index 0000000..fae15ea
+--- /dev/null
++++ b/cs2-server-plugin/cs2-server-plugin/ui/speed_panel.cpp
+@@ -0,0 +1,223 @@
++#include "speed_panel.h"
++
++#include <cmath>
++#include <cstdio>
++
++#include "maths.h"
++#include "overlay_palette.h"
++
++constexpr OverlayColor accurateColor = {140, 220, 140, 255};
++constexpr OverlayColor inaccurateColor = {255, 170, 60, 255};
++constexpr OverlayColor taggedColor = {240, 80, 80, 255};
++constexpr OverlayColor noLimitColor = {220, 220, 220, 255};
++constexpr OverlayColor limitLineColor = {140, 220, 140, 170};
++constexpr OverlayColor gridColor = {255, 255, 255, 28};
++constexpr OverlayColor shotOutlineColor = {10, 10, 10, 230};
++
++// The graph always shows at least this speed so walking and running keep the same height, the knife's 250 u/s
++// included.
++constexpr float minGraphSpeed = 260.f;
++// Bunny hops and boosts can go well beyond, the graph stops growing here.
++constexpr float maxGraphSpeed = 600.f;
++
++static ImU32 GetSegmentColor(const SpeedPanelSample& sample) {
++    if (sample.isTagged) {
++        return taggedColor.ToU32();
++    }
++    if (sample.limit <= 0.f) {
++        return noLimitColor.ToU32();
++    }
++
++    return sample.speed > sample.limit ? inaccurateColor.ToU32() : accurateColor.ToU32();
++}
++
++static ImU32 GetShotColor(const SpeedPanelSample& sample) {
++    if (sample.limit <= 0.f) {
++        return noLimitColor.ToU32();
++    }
++
++    return sample.speed > sample.limit ? taggedColor.ToU32() : accurateColor.ToU32();
++}
++
++struct TextPiece {
++    const char* text;
++    ImU32 color;
++    float fontSize;
++};
++
++// Draws text pieces one after the other from `position`, each in its own color and size, and returns the x after the
++// last one. With a NULL draw list it only measures them.
++
++static float DrawTextPieces(ImDrawList* drawList, ImVec2 position, float lineHeight, const TextPiece* pieces,
++                            int count) {
++    ImFont* font = ImGui::GetFont();
++    float x = position.x;
++    for (int i = 0; i < count; i++) {
++        ImVec2 size = font->CalcTextSizeA(pieces[i].fontSize, FLT_MAX, 0.f, pieces[i].text);
++        if (drawList != NULL) {
++            // Pieces share a baseline, approximated by aligning their bottoms.
++            drawList->AddText(font, pieces[i].fontSize, ImVec2(x, position.y + lineHeight - size.y), pieces[i].color,
++                              pieces[i].text);
++        }
++        x += size.x;
++    }
++
++    return x;
++}
++
++static void DrawDottedLine(ImDrawList* drawList, float left, float right, float y, ImU32 color, float scale) {
++    float dash = 5.f * scale;
++    float gap = 4.f * scale;
++    for (float x = left; x < right; x += dash + gap) {
++        drawList->AddLine(ImVec2(x, y), ImVec2(x + dash < right ? x + dash : right, y), color, 1.5f * scale);
++    }
++}
++
++// "TAGGED  slowed to 56%" on the left of the header.
++static void DrawTag(ImDrawList* drawList, ImVec2 position, float lineHeight, float slowedTo, float scale) {
++    ImFont* font = ImGui::GetFont();
++    float fontSize = ImGui::GetFontSize() * scale;
++    const char* label = "TAGGED";
++    ImVec2 labelSize = font->CalcTextSizeA(fontSize, FLT_MAX, 0.f, label);
++    float paddingX = 6.f * scale;
++    float pillHeight = labelSize.y + 2.f * scale;
++    float pillTop = position.y + (lineHeight - pillHeight) * 0.5f;
++    ImVec2 pillEnd = ImVec2(position.x + labelSize.x + paddingX * 2, pillTop + pillHeight);
++    drawList->AddRectFilled(ImVec2(position.x, pillTop), pillEnd, taggedColor.ToU32(), 4.f * scale);
++    drawList->AddText(font, fontSize, ImVec2(position.x + paddingX, pillTop + 1.f * scale),
++                      overlayTextColor.ToU32(), label);
++
++    char slowed[32];
++    snprintf(slowed, sizeof(slowed), "slowed to %d%%", (int)(slowedTo * 100.f + 0.5f));
++    TextPiece piece = {slowed, taggedColor.ToU32(), fontSize};
++    DrawTextPieces(drawList, ImVec2(pillEnd.x + 8.f * scale, position.y), lineHeight, &piece, 1);
++}
++
++// "ACCURATE · 14 under limit · 64 u/s" on the right of the header, ending at `right`.
++static void DrawSpeedReadout(ImDrawList* drawList, float right, float top, float lineHeight, float speed, float limit,
++                             float scale) {
++    float fontSize = ImGui::GetFontSize() * scale;
++    float valueFontSize = fontSize * 1.3f;
++    int roundedSpeed = (int)(speed + 0.5f);
++
++    char value[16];
++    snprintf(value, sizeof(value), "%d", roundedSpeed);
++    char difference[48] = "";
++    TextPiece pieces[5];
++    int count = 0;
++    if (limit > 0.f) {
++        bool isAccurate = speed <= limit;
++        int delta = (int)fabsf(limit - speed + (isAccurate ? 0.5f : -0.5f));
++        snprintf(difference, sizeof(difference), "  \xc2\xb7  %d %s limit  \xc2\xb7  ", delta,
++                 isAccurate ? "under" : "over");
++        pieces[count++] = {isAccurate ? "ACCURATE" : "INACCURATE",
++                           isAccurate ? accurateColor.ToU32() : inaccurateColor.ToU32(), fontSize};
++        pieces[count++] = {difference, overlayMutedTextColor.ToU32(), fontSize};
++    }
++    pieces[count++] = {value, overlayTextColor.ToU32(), valueFontSize};
++    pieces[count++] = {" u/s", overlayMutedTextColor.ToU32(), fontSize};
++
++    float width = DrawTextPieces(NULL, ImVec2(0.f, 0.f), lineHeight, pieces, count);
++    DrawTextPieces(drawList, ImVec2(right - width, top), lineHeight, pieces, count);
++}
++
++void DrawSpeedPanel(const SpeedPanelState& state, ImVec2 displaySize) {
++    if (displaySize.x <= 0.f || displaySize.y <= 0.f) {
++        return;
++    }
++
++    ImDrawList* drawList = ImGui::GetForegroundDrawList();
++
++    // Keep the same proportions whatever the resolution is, 1080p being the reference, times the factor the user set.
++    float scale = displaySize.y / 1080.f * state.scale;
++    float padding = 10.f * scale;
++    float lineHeight = ImGui::GetFontSize() * scale * 1.4f;
++    float graphHeight = 90.f * scale;
++    float spacing = 6.f * scale;
++    ImVec2 panelSize = ImVec2(520.f * scale, padding * 2 + lineHeight * 2 + graphHeight + spacing * 2);
++
++    ImVec2 panelPosition =
++        ImVec2(state.fractionX * displaySize.x - panelSize.x * 0.5f, state.fractionY * displaySize.y - panelSize.y);
++    panelPosition.x = ClampToRange(panelPosition.x, 0.f, displaySize.x - panelSize.x);
++    panelPosition.y = ClampToRange(panelPosition.y, 0.f, displaySize.y - panelSize.y);
++    ImVec2 panelEnd = ImVec2(panelPosition.x + panelSize.x, panelPosition.y + panelSize.y);
++
++    drawList->AddRectFilled(
++        panelPosition, panelEnd,
++        ImGui::ColorConvertFloat4ToU32(ToBackgroundColor(overlayPanelBackgroundColor, state.backgroundOpacity)),
++        8.f * scale);
++    drawList->AddRect(panelPosition, panelEnd, state.isTagged ? taggedColor.ToU32() : overlayBorderColor.ToU32(),
++                      8.f * scale, 0, 2.f * scale);
++
++    float left = panelPosition.x + padding;
++    float right = panelEnd.x - padding;
++    float top = panelPosition.y + padding;
++
++    if (state.isTagged) {
++        DrawTag(drawList, ImVec2(left, top), lineHeight, state.slowedTo, scale);
++    }
++    DrawSpeedReadout(drawList, right, top, lineHeight, state.speed, state.limit, scale);
++
++    // The graph: speed upwards, time to the right, the newest sample against the right edge.
++    float graphTop = top + lineHeight + spacing;
++    float graphBottom = graphTop + graphHeight;
++    float maxSpeed = minGraphSpeed;
++    for (int i = 0; i < state.sampleCount; i++) {
++        if (state.samples[i].speed > maxSpeed) {
++            maxSpeed = state.samples[i].speed;
++        }
++    }
++    maxSpeed = ceilf((maxSpeed > maxGraphSpeed ? maxGraphSpeed : maxSpeed) / 50.f) * 50.f;
++
++    auto toY = [&](float speed) {
++        float clamped = ClampToRange(speed, 0.f, maxSpeed);
++        return graphBottom - clamped / maxSpeed * graphHeight;
++    };
++    auto toX = [&](int ticksAgo) {
++        return right - (float)ticksAgo / (float)(speedPanelMaxSamples - 1) * (right - left);
++    };
++
++    for (float gridSpeed = 100.f; gridSpeed < maxSpeed; gridSpeed += 100.f) {
++        drawList->AddLine(ImVec2(left, toY(gridSpeed)), ImVec2(right, toY(gridSpeed)), gridColor.ToU32(), 1.f);
++    }
++    drawList->AddLine(ImVec2(left, graphBottom), ImVec2(right, graphBottom), overlayIdleBorderColor.ToU32(),
++                      1.f * scale);
++
++    if (state.limit > 0.f) {
++        float limitY = toY(state.limit);
++        DrawDottedLine(drawList, left, right, limitY, limitLineColor.ToU32(), scale);
++    }
++
++    for (int i = 1; i < state.sampleCount; i++) {
++        const SpeedPanelSample& previous = state.samples[i - 1];
++        const SpeedPanelSample& sample = state.samples[i];
++        drawList->AddLine(ImVec2(toX(previous.ticksAgo), toY(previous.speed)),
++                          ImVec2(toX(sample.ticksAgo), toY(sample.speed)), GetSegmentColor(sample), 2.f * scale);
++    }
++
++    // Shots on top of the curve, at the speed the player had when firing.
++    float dotRadius = 3.5f * scale;
++    for (int i = 0; i < state.sampleCount; i++) {
++        const SpeedPanelSample& sample = state.samples[i];
++        if (sample.shots == 0) {
++            continue;
++        }
++
++        ImVec2 center = ImVec2(toX(sample.ticksAgo), toY(sample.speed));
++        drawList->AddCircleFilled(center, dotRadius + 1.5f * scale, shotOutlineColor.ToU32());
++        drawList->AddCircleFilled(center, dotRadius, GetShotColor(sample));
++    }
++
++    // "Desert Eagle · limit 78" under the graph.
++    char footer[96];
++    if (state.weaponName == NULL) {
++        // Knives, grenades, the C4: nothing whose accuracy depends on speed.
++        snprintf(footer, sizeof(footer), "%s", "No accuracy limit");
++    } else if (state.limit > 0.f) {
++        snprintf(footer, sizeof(footer), "%s  \xc2\xb7  limit %d", state.weaponName, (int)(state.limit + 0.5f));
++    } else {
++        snprintf(footer, sizeof(footer), "%s  \xc2\xb7  no accuracy limit", state.weaponName);
++    }
++    TextPiece footerPiece = {footer, overlayMutedTextColor.ToU32(), ImGui::GetFontSize() * scale};
++    DrawTextPieces(drawList, ImVec2(left, graphBottom + spacing), lineHeight, &footerPiece, 1);
++}
+diff --git a/cs2-server-plugin/cs2-server-plugin/ui/speed_panel.h b/cs2-server-plugin/cs2-server-plugin/ui/speed_panel.h
+new file mode 100644
+index 0000000..3287ecc
+--- /dev/null
++++ b/cs2-server-plugin/cs2-server-plugin/ui/speed_panel.h
+@@ -0,0 +1,34 @@
++#pragma once
++
++#include <cstdint>
++
++#include "imgui.h"
++
++// One demo tick of the graph per sample, 4 seconds at 64 ticks per second.
++constexpr int speedPanelMaxSamples = 256;
++
++struct SpeedPanelSample {
++    int ticksAgo;    // How many demo ticks before the newest sample this one is.
++    float speed;     // Horizontal speed in units per second.
++    float limit;     // Speed under which the weapon held then is accurate, 0 when it has none (knife, grenades).
++    bool isTagged;   // Slowed by a hit.
++    uint8_t shots;   // Shots fired during this tick.
++};
++
++struct SpeedPanelState {
++    SpeedPanelSample samples[speedPanelMaxSamples];  // Oldest first.
++    int sampleCount;
++    float speed;
++    float limit;
++    const char* weaponName;  // NULL when the active weapon isn't known.
++    bool isTagged;
++    float slowedTo;  // Velocity modifier at its lowest since the hit, from 0 to 1.
++    // Position of the panel's bottom center as fractions of the display size.
++    float fractionX;
++    float fractionY;
++    float backgroundOpacity;
++    // Factor applied on top of the resolution-based scale, see overlayDefaultScale.
++    float scale;
++};
++
++void DrawSpeedPanel(const SpeedPanelState& state, ImVec2 displaySize);

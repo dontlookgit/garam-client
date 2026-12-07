@@ -19,9 +19,11 @@ that touches the network, the disk or CS2 is in Rust (`src-tauri/src`).
 | **On this PC** | `.dem` files in CS2's `game\csgo\replays` folder and any folders you add. Watch them directly in CS2 or upload them. |
 | **Watch in CS2** | Downloads the demo from the site (cached in `%LOCALAPPDATA%\Garam Demos`), then starts `cs2.exe -insecure -novid +playdemo …`. |
 | **Highlights** | Per player: their kills or their deaths, seen from **their POV** or the **enemy's POV** (the victim for kills, the killer for deaths). Same pacing as CS Demo Manager: jump a few seconds before each kill, skip long gaps, stop after the last one. |
+| **Their rounds** | Plays a player's match round after round from their POV: each round from just before freeze time ends until a couple of seconds after they die (or after the round ends if they survive), then straight on to the next. Knife rounds are skipped. "From this round on" in a round's panel starts at that round. |
 | **Round as a player** | Jumps to a round's freeze-time end and locks the camera to the chosen player. |
 | **In-game voice** | Sets `tv_listen_voice_indices[_h]` so you hear everyone, only the watched player, or nobody (Settings). |
 | **WASD in-game** | Turns on the plugin's keystroke overlay (`csdm_buttons_overlay`), which shows the spectated player's recorded keys. |
+| **Speed graph in-game** | A panel above the playback controls (`csdm_speed_overlay`): the spectated player's speed over the last 4 seconds, a dotted line at their weapon's accuracy limit (34% of its max speed, scoped speeds for snipers and the AUG/SG 553), a dot per shot (green accurate, red moving) and a red TAGGED tag with how much a hit slowed them. Turn it off in Settings. |
 | **Keystrokes & voice in the client** | Match page → Rounds: a timeline of the player's W/A/S/D, jump, crouch, walk and fire presses parsed by the site, a live keyboard, and the round's voice comms (decoded with WebCodecs), played in sync. |
 | **FACEIT guard** | Refuses to start CS2, or send a demo to a running CS2, while any `FACEIT*.exe` process (FACEIT client / anti-cheat service) is running, and shows a red banner. |
 
@@ -31,7 +33,8 @@ This follows CS Demo Manager's approach
 (<https://github.com/akiver/cs-demo-manager>):
 
 1. The client copies CS Demo Manager's CS2 server plugin
-   (`src-tauri/resources/cs2/server.dll`, MIT licence) to
+   (`src-tauri/resources/cs2/server.dll`, MIT licence; a build with the
+   speed graph added, see `cs2-plugin/`) to
    `<CS2>\game\csgo\csdm\bin\server.dll` and adds `Game csgo/csdm` to
    `gameinfo.gi`, keeping `gameinfo.gi.backup`.
 2. It writes `<demo>.dem.json`: a list of `{tick, cmd}` actions

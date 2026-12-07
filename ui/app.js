@@ -517,6 +517,12 @@ async function renderMatch(view, id) {
   const deathCount = (index) => kills.filter((k) => k.victim === index).length;
   const hl = (player, deaths, perspective, label) =>
     watch(server, { kind: "highlights", player, deaths, perspective, rounds: [] }, label);
+  const playerRounds = (p, fromRound) =>
+    watch(
+      server,
+      { kind: "playerRounds", player: p.index, fromRound },
+      fromRound ? `${p.name}'s rounds from round ${fromRound}` : `${p.name}'s rounds`,
+    );
 
   let selectedPlayer = meta.players[0]?.index ?? 0;
   const playerRows = (team) =>
@@ -545,7 +551,17 @@ async function renderMatch(view, id) {
           h(
             "td",
             { class: "actions" },
-            h("span", { class: "dim", style: "margin-right:6px" }, `Kills (${k})`),
+            h(
+              "button",
+              {
+                class: "btn small",
+                disabled,
+                title: "Every round from their view, each until they die or the round ends",
+                onclick: () => playerRounds(p, null),
+              },
+              "Their rounds",
+            ),
+            h("span", { class: "dim", style: "margin:0 6px 0 12px" }, `Kills (${k})`),
             h(
               "span",
               { class: "btn-group" },
@@ -577,7 +593,7 @@ async function renderMatch(view, id) {
           h("th", { style: "text-align:right" }, "D"),
           h("th", { style: "text-align:right" }, "A"),
           h("th", { style: "text-align:right" }, "ADR"),
-          h("th", { style: "text-align:right" }, "Highlights in CS2"),
+          h("th", { style: "text-align:right" }, "Watch in CS2"),
         ),
       ),
       h("tbody", {}, playerRows(team)),
@@ -668,6 +684,21 @@ async function roundView(root, ctx, roundNumber, playerIndex, reselect) {
     },
     "Watch round in CS2 as this player",
   );
+  const watchFromHere = h(
+    "button",
+    {
+      class: "btn",
+      disabled: !ctx.canWatch || player.slot == null || round.knifeRound,
+      title: "This player's rounds from here to the end of the match, each until they die or the round ends",
+      onclick: () =>
+        watch(
+          ctx.server,
+          { kind: "playerRounds", player: player.index, fromRound: round.number },
+          `${player.name}'s rounds from round ${round.number}`,
+        ),
+    },
+    "From this round on",
+  );
 
   const keyboard = createKeyboard();
   const canvas = h("canvas", { class: "timeline" });
@@ -686,7 +717,7 @@ async function roundView(root, ctx, roundNumber, playerIndex, reselect) {
       h(
         "div",
         { class: "panel" },
-        h("div", { class: "toolbar" }, h("span", { class: "muted" }, "Player"), playerSelect, h("span", { class: "grow" }), watchRound),
+        h("div", { class: "toolbar" }, h("span", { class: "muted" }, "Player"), playerSelect, h("span", { class: "grow" }), watchFromHere, watchRound),
         h(
           "div",
           { class: "keys-row" },
@@ -875,6 +906,7 @@ async function renderSettings(view) {
     ].map(([v, l]) => h("option", { value: v, selected: c.voices === v }, l)),
   );
   const overlay = h("input", { type: "checkbox", checked: c.buttonsOverlay });
+  const speedOverlay = h("input", { type: "checkbox", checked: c.speedOverlay });
   let folders = [...c.localFolders];
   const folderList = h("div", { class: "folders" });
   const drawFolders = () =>
@@ -906,6 +938,7 @@ async function renderSettings(view) {
           afterSeconds: Number(after.value) || 2,
           voices: voices.value,
           buttonsOverlay: overlay.checked,
+          speedOverlay: speedOverlay.checked,
           localFolders: folders,
         },
       });
@@ -963,6 +996,8 @@ async function renderSettings(view) {
       voices,
       h("label", {}, "Keystroke (WASD) overlay"),
       h("label", { class: "row" }, overlay, h("span", { class: "muted" }, "Show the watched player's keys in CS2")),
+      h("label", {}, "Speed graph"),
+      h("label", { class: "row" }, speedOverlay, h("span", { class: "muted" }, "Velocity, accuracy limit, shots and tagging along the bottom of the screen")),
     ),
     h("h3", {}, "Demo folders"),
     h("div", { class: "sub" }, "Scanned in “On this PC”, besides CS2's replays folder."),
