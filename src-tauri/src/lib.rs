@@ -347,7 +347,35 @@ async fn upload_demo(app: AppHandle, state: State<'_, AppState>, path: String) -
     }
     let api = state.api()?;
     let progress = progress_emitter(&app, "upload-progress", path.clone());
-    api.upload(&file, progress).await.map_err(anyhow_err)
+    let meta = api.upload(&file, progress).await.map_err(anyhow_err)?;
+    // The server keeps the uploaded bytes as they are, so the local file is
+    // the match's demo: put it in the cache so watching it needs no download.
+    if let Some(id) = meta.get("id").and_then(Value::as_str) {
+        if let Ok(id) = valid_id(id) {
+            if let Err(error) = cache_uploaded_demo(&file, id).await {
+                eprintln!("uploaded demo not cached: {error:#}");
+            }
+        }
+    }
+    Ok(meta)
+}
+
+/// Copies an uploaded demo into the cache as `<id>.dem`, via a `.part` file
+/// so an interrupted copy never looks like a complete demo.
+async fn cache_uploaded_demo(file: &Path, id: &str) -> anyhow::Result<()> {
+    let dir = config::demo_cache_dir();
+    let target = dir.join(format!("{id}.dem"));
+    if target.is_file() {
+        return Ok(());
+    }
+    tokio::fs::create_dir_all(&dir).await?;
+    let part = target.with_extension("dem.part");
+    if let Err(error) = tokio::fs::copy(file, &part).await {
+        let _ = tokio::fs::remove_file(&part).await;
+        return Err(error.into());
+    }
+    tokio::fs::rename(&part, &target).await?;
+    Ok(())
 }
 
 // ---- CS2 --------------------------------------------------------------------
