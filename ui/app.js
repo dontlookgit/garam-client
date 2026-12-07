@@ -203,6 +203,11 @@ async function watch(source, mode, label) {
   try {
     const message = await invoke("watch", { source, mode });
     note.remove();
+    // The demo is in the cache now, downloaded if it wasn't already.
+    if (source.kind === "server") {
+      const match = state.matches?.find((m) => m.id === source.id);
+      if (match) match.cached = true;
+    }
     toast(`${label}: ${message}`, "ok");
   } catch (error) {
     note.remove();
@@ -293,6 +298,11 @@ async function uploadFiles(paths) {
   if (state.view === "library" || state.view === "local") render();
 }
 
+// The match's demo is already on this PC, so watching it starts without a download.
+function localBadge(m) {
+  return m.cached ? h("span", { class: "badge local", title: "Already downloaded to this PC: watching starts without a download" }, "local") : null;
+}
+
 function matchCard(m) {
   const lineup = h(
     "div",
@@ -321,6 +331,7 @@ function matchCard(m) {
         h("span", {}, fmtDate(m.createdAtMs)),
         h("span", {}, `${m.roundCount} rounds`),
         m.hasDemo ? h("span", { class: "badge good" }, "CS2 ready") : h("span", { class: "badge", title: "Parsed before the server kept demo files; re-upload to watch in CS2" }, "no demo file"),
+        localBadge(m),
         m.hasVoice ? h("span", { class: "badge good" }, "voice") : null,
       ),
     ),
@@ -497,7 +508,7 @@ async function renderMatch(view, id) {
       h(
         "div",
         {},
-        h("h2", {}, mapLabel(meta.map), " ", meta.platform ? h("span", { class: "badge accent" }, meta.platform) : null),
+        h("h2", {}, mapLabel(meta.map), " ", meta.platform ? h("span", { class: "badge accent" }, meta.platform) : null, " ", localBadge(meta)),
         h("div", { class: "muted" }, `${fmtDate(meta.createdAtMs)} · ${meta.roundCount} rounds · ${meta.sourceName || ""}`),
       ),
       h("div", { class: "match-score" }, h("span", { class: "ct" }, ct), h("span", { class: "dim" }, " : "), h("span", { class: "t" }, t)),
