@@ -1,24 +1,84 @@
 diff --git a/cs2-server-plugin/cs2-server-plugin/Makefile b/cs2-server-plugin/cs2-server-plugin/Makefile
-index a7c5980..796d671 100644
+index a7c5980..ef99d74 100644
 --- a/cs2-server-plugin/cs2-server-plugin/Makefile
 +++ b/cs2-server-plugin/cs2-server-plugin/Makefile
-@@ -50,6 +50,7 @@ SRC_FILES = main.cpp \
+@@ -50,6 +50,8 @@ SRC_FILES = main.cpp \
  			overlay_linux.cpp \
  			buttons_overlay.cpp \
  			buttons_overlay_target.cpp \
 +			speed_overlay.cpp \
++			overlay_stream.cpp \
  			playback_overlay.cpp \
  			playback_overlay_linux.cpp \
  			playback_seek.cpp \
-@@ -103,6 +104,8 @@ SRC_FILES = main.cpp \
+@@ -103,6 +105,9 @@ SRC_FILES = main.cpp \
  			./commands/csdm_cameras.cpp \
  			./cvars/csdm_buttons_overlay.cpp \
  			./cvars/csdm_buttons_overlay_pos.cpp \
 +			./cvars/csdm_speed_overlay.cpp \
++			./cvars/csdm_overlay_window.cpp \
 +			./cvars/csdm_speed_overlay_pos.cpp \
  			./cvars/csdm_playback_overlay_pos.cpp \
  			./cvars/csdm_voice_indicator.cpp \
  			./cvars/csdm_voice_indicator_pos.cpp \
+diff --git a/cs2-server-plugin/cs2-server-plugin/buttons_overlay.cpp b/cs2-server-plugin/cs2-server-plugin/buttons_overlay.cpp
+index ccd11c2..089b599 100644
+--- a/cs2-server-plugin/cs2-server-plugin/buttons_overlay.cpp
++++ b/cs2-server-plugin/cs2-server-plugin/buttons_overlay.cpp
+@@ -5,6 +5,7 @@
+ 
+ #include "log.h"
+ #include "maths.h"
++#include "overlay_stream.h"
+ #include "plugin.h"
+ #include "ui/playback_controls.h"
+ 
+@@ -133,7 +134,8 @@ static void PublishPanelLayout(ButtonsPanelLayout layout, ImVec2 displaySize) {
+ 
+ void ButtonsOverlayDrawFrame(float width, float height) {
+     ImVec2 displaySize = ImVec2(width, height);
+-    if (isOverlayVisible && isPlaybackActive) {
++    // In overlay window mode the app draws the panel.
++    if (isOverlayVisible && isPlaybackActive && !IsOverlayWindowMode()) {
+         ButtonsPanelState state = {};
+         state.buttons = pressedButtons;
+         state.speed = spectatedPlayerSpeed;
+@@ -158,6 +160,10 @@ void SetButtonsOverlayPressedButtons(uint64_t buttons) { pressedButtons = button
+ 
+ void SetButtonsOverlaySpeed(float speed) { spectatedPlayerSpeed = speed; }
+ 
++uint64_t GetButtonsOverlayPressedButtons() { return pressedButtons; }
++
++float GetButtonsOverlaySpeed() { return spectatedPlayerSpeed; }
++
+ void SetButtonsOverlayPosition(float fractionX, float fractionY) {
+     panelFractionX = ClampToRange(fractionX, 0.f, 1.f);
+     panelFractionY = ClampToRange(fractionY, 0.f, 1.f);
+@@ -364,6 +370,10 @@ void SetButtonsOverlaySpeed(float speed) {
+     }
+ }
+ 
++uint64_t GetButtonsOverlayPressedButtons() { return pressedButtons; }
++
++float GetButtonsOverlaySpeed() { return spectatedPlayerSpeed; }
++
+ void SetButtonsOverlayPosition(float fractionX, float fractionY) {
+     panelFractionX = ClampToRange(fractionX, 0.f, 1.f);
+     panelFractionY = ClampToRange(fractionY, 0.f, 1.f);
+diff --git a/cs2-server-plugin/cs2-server-plugin/buttons_overlay.h b/cs2-server-plugin/cs2-server-plugin/buttons_overlay.h
+index 4357ec1..58454ed 100644
+--- a/cs2-server-plugin/cs2-server-plugin/buttons_overlay.h
++++ b/cs2-server-plugin/cs2-server-plugin/buttons_overlay.h
+@@ -13,6 +13,9 @@ void SetButtonsOverlayPressedButtons(uint64_t buttons);
+ // Speed of the spectated player, in units per second.
+ void SetButtonsOverlaySpeed(float speed);
+ 
++uint64_t GetButtonsOverlayPressedButtons();
++float GetButtonsOverlaySpeed();
++
+ // Moves the panel's right middle point to these fractions of the display size, clamped to [0, 1], so it keeps its
+ // place when the resolution changes.
+ void SetButtonsOverlayPosition(float fractionX, float fractionY);
 diff --git a/cs2-server-plugin/cs2-server-plugin/commands/csdm_info.cpp b/cs2-server-plugin/cs2-server-plugin/commands/csdm_info.cpp
 index 122ca9d..e6a3737 100644
 --- a/cs2-server-plugin/cs2-server-plugin/commands/csdm_info.cpp
@@ -38,53 +98,59 @@ index 122ca9d..e6a3737 100644
      LogReplacedPlayerNamesState();
      LogVoiceActivityState();
 diff --git a/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj b/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj
-index 0afed9a..de11574 100644
+index 0afed9a..b170cb8 100644
 --- a/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj
 +++ b/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj
-@@ -187,7 +187,9 @@ del *.pdb</Command>
+@@ -187,7 +187,10 @@ del *.pdb</Command>
      <ClInclude Include="ui\overlay_font.h" />
      <ClInclude Include="buttons_overlay.h" />
      <ClInclude Include="buttons_overlay_target.h" />
 +    <ClInclude Include="speed_overlay.h" />
++    <ClInclude Include="overlay_stream.h" />
      <ClInclude Include="ui\buttons_panel.h" />
 +    <ClInclude Include="ui\speed_panel.h" />
      <ClInclude Include="clock.h" />
      <ClInclude Include="maths.h" />
      <ClInclude Include="ui\overlay_palette.h" />
-@@ -250,7 +252,9 @@ del *.pdb</Command>
+@@ -250,7 +253,10 @@ del *.pdb</Command>
      <ClCompile Include="ui\overlay_font.cpp" />
      <ClCompile Include="buttons_overlay.cpp" />
      <ClCompile Include="buttons_overlay_target.cpp" />
 +    <ClCompile Include="speed_overlay.cpp" />
++    <ClCompile Include="overlay_stream.cpp" />
      <ClCompile Include="ui\buttons_panel.cpp" />
 +    <ClCompile Include="ui\speed_panel.cpp" />
      <ClCompile Include="playback_overlay.cpp" />
      <ClCompile Include="playback_overlay_windows.cpp" />
      <ClCompile Include="playback_seek.cpp" />
-@@ -319,6 +323,8 @@ del *.pdb</Command>
+@@ -319,6 +325,9 @@ del *.pdb</Command>
      <ClCompile Include="commands\csdm_unlock_player.cpp" />
      <ClCompile Include="commands\csdm_cameras.cpp" />
      <ClCompile Include="cvars\csdm_buttons_overlay.cpp" />
 +    <ClCompile Include="cvars\csdm_speed_overlay.cpp" />
++    <ClCompile Include="cvars\csdm_overlay_window.cpp" />
 +    <ClCompile Include="cvars\csdm_speed_overlay_pos.cpp" />
      <ClCompile Include="cvars\csdm_match_timeline.cpp" />
      <ClCompile Include="cvars\csdm_round_timeline.cpp" />
      <ClCompile Include="cvars\csdm_round_timeline_spectated_only.cpp" />
 diff --git a/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj.filters b/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj.filters
-index e8fa775..618a3e6 100644
+index e8fa775..67dc201 100644
 --- a/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj.filters
 +++ b/cs2-server-plugin/cs2-server-plugin/cs2-server-plugin.vcxproj.filters
-@@ -51,6 +51,9 @@
+@@ -51,6 +51,12 @@
      <ClInclude Include="buttons_overlay_target.h">
        <Filter>Header Files</Filter>
      </ClInclude>
 +    <ClInclude Include="speed_overlay.h">
 +      <Filter>Header Files</Filter>
 +    </ClInclude>
++    <ClInclude Include="overlay_stream.h">
++      <Filter>Header Files</Filter>
++    </ClInclude>
      <ClInclude Include="playback_overlay.h">
        <Filter>Header Files</Filter>
      </ClInclude>
-@@ -69,6 +72,9 @@
+@@ -69,6 +75,9 @@
      <ClInclude Include="ui\buttons_panel.h">
        <Filter>Header Files\ui</Filter>
      </ClInclude>
@@ -94,17 +160,20 @@ index e8fa775..618a3e6 100644
      <ClInclude Include="clock.h">
        <Filter>Header Files</Filter>
      </ClInclude>
-@@ -200,6 +206,9 @@
+@@ -200,6 +209,12 @@
      <ClCompile Include="buttons_overlay_target.cpp">
        <Filter>Source Files</Filter>
      </ClCompile>
 +    <ClCompile Include="speed_overlay.cpp">
 +      <Filter>Source Files</Filter>
 +    </ClCompile>
++    <ClCompile Include="overlay_stream.cpp">
++      <Filter>Source Files</Filter>
++    </ClCompile>
      <ClCompile Include="ui\overlay_font.cpp">
        <Filter>Source Files\ui</Filter>
      </ClCompile>
-@@ -230,6 +239,9 @@
+@@ -230,6 +245,9 @@
      <ClCompile Include="ui\buttons_panel.cpp">
        <Filter>Source Files\ui</Filter>
      </ClCompile>
@@ -114,11 +183,14 @@ index e8fa775..618a3e6 100644
      <ClCompile Include="ui\playback_panel.cpp">
        <Filter>Source Files\ui</Filter>
      </ClCompile>
-@@ -317,6 +329,12 @@
+@@ -317,6 +335,15 @@
      <ClCompile Include="cvars\csdm_buttons_overlay_pos.cpp">
        <Filter>Source Files</Filter>
      </ClCompile>
 +    <ClCompile Include="cvars\csdm_speed_overlay.cpp">
++      <Filter>Source Files</Filter>
++    </ClCompile>
++    <ClCompile Include="cvars\csdm_overlay_window.cpp">
 +      <Filter>Source Files</Filter>
 +    </ClCompile>
 +    <ClCompile Include="cvars\csdm_speed_overlay_pos.cpp">
@@ -127,6 +199,28 @@ index e8fa775..618a3e6 100644
      <ClCompile Include="cvars\csdm_voice_indicator_pos.cpp">
        <Filter>Source Files</Filter>
      </ClCompile>
+diff --git a/cs2-server-plugin/cs2-server-plugin/cvars/csdm_overlay_window.cpp b/cs2-server-plugin/cs2-server-plugin/cvars/csdm_overlay_window.cpp
+new file mode 100644
+index 0000000..88d8e9e
+--- /dev/null
++++ b/cs2-server-plugin/cs2-server-plugin/cvars/csdm_overlay_window.cpp
+@@ -0,0 +1,16 @@
++#include "icvar.h"
++#include "log.h"
++#include "overlay_stream.h"
++
++static void OnOverlayWindowChanged(CConVar<bool>* convar, CSplitScreenSlot slot, const bool* newValue,
++                                   const bool* oldValue) {
++    bool isEnabled = *newValue;
++    SetOverlayWindowMode(isEnabled);
++    Log("Overlay window mode %s", isEnabled ? "enabled" : "disabled");
++}
++
++static CConVar<bool> csdm_overlay_window(
++    "csdm_overlay_window", FCVAR_RELEASE,
++    "Sends the buttons, speed and voice overlays to the app to show in a window of its own instead of drawing them "
++    "over the game, 0 to draw them in the game, 1 to send them to the app.",
++    false, OnOverlayWindowChanged);
 diff --git a/cs2-server-plugin/cs2-server-plugin/cvars/csdm_speed_overlay.cpp b/cs2-server-plugin/cs2-server-plugin/cvars/csdm_speed_overlay.cpp
 new file mode 100644
 index 0000000..7041b4c
@@ -173,7 +267,7 @@ index 0000000..12abaef
 +    Vector2D(speedOverlayDefaultFractionX, speedOverlayDefaultFractionY), true, Vector2D(0.f, 0.f), true,
 +    Vector2D(1.f, 1.f), OnSpeedOverlayPosChanged);
 diff --git a/cs2-server-plugin/cs2-server-plugin/main.cpp b/cs2-server-plugin/cs2-server-plugin/main.cpp
-index 89a16a9..94f287e 100644
+index 89a16a9..39f9aa7 100644
 --- a/cs2-server-plugin/cs2-server-plugin/main.cpp
 +++ b/cs2-server-plugin/cs2-server-plugin/main.cpp
 @@ -8,6 +8,7 @@
@@ -184,22 +278,242 @@ index 89a16a9..94f287e 100644
  #include "cdll_interfaces.h"
  #include "gameinfo.h"
  #include "icvar.h"
-@@ -246,6 +247,7 @@ void NewFrameStageNotify(void* thisptr, ClientFrameStage_t stage) {
+@@ -16,6 +17,7 @@
+ #include "net_messages.h"
+ #include "overlay.h"
+ #include "overlay_positions.h"
++#include "overlay_stream.h"
+ #include "playback_cameras.h"
+ #include "playback_overlay.h"
+ #include "player_controllers.h"
+@@ -246,6 +248,8 @@ void NewFrameStageNotify(void* thisptr, ClientFrameStage_t stage) {
          ResetUserCommandsState();
          ResetSpectatedPlayer();
          ResetButtonsOverlayTarget();
 +        ResetSpeedOverlay();
++        ClearOverlayStream();
          ResetPlayerVoicesState();
          ResetReplacedPlayerNames();
          ResetPlaybackSpectatedPlayer();
-@@ -262,6 +264,7 @@ void NewFrameStageNotify(void* thisptr, ClientFrameStage_t stage) {
+@@ -262,7 +266,9 @@ void NewFrameStageNotify(void* thisptr, ClientFrameStage_t stage) {
  
      RefreshSpectatedPlayer();
      UpdateButtonsOverlayTarget(newTick);
 +    UpdateSpeedOverlay(newTick);
      UpdatePlayerVoicesState();
++    UpdateOverlayStream();
      UpdatePlaybackSpectatedPlayer();
      UpdatePlaybackPlayerLock(newTick);
+ 
+diff --git a/cs2-server-plugin/cs2-server-plugin/overlay_stream.cpp b/cs2-server-plugin/cs2-server-plugin/overlay_stream.cpp
+new file mode 100644
+index 0000000..bb3afe4
+--- /dev/null
++++ b/cs2-server-plugin/cs2-server-plugin/overlay_stream.cpp
+@@ -0,0 +1,182 @@
++#include "overlay_stream.h"
++
++#include <atomic>
++#include <chrono>
++#include <cmath>
++#include <cstring>
++#include <nlohmann/json.hpp>
++#include <string>
++
++#include "buttons_overlay.h"
++#include "log.h"
++#include "speed_overlay.h"
++#include "voice_indicator.h"
++#include "websocket.h"
++
++using nlohmann::json;
++
++// About 30 messages a second: smooth enough for the window, light on the connection.
++constexpr long long STREAM_INTERVAL_MS = 33;
++
++static std::atomic<bool> isOverlayWindowMode{false};
++
++// Only touched on the game's main thread.
++static std::chrono::steady_clock::time_point lastSendTime;
++static bool hasSentState = false;
++
++void SetOverlayWindowMode(bool enabled) {
++    bool wasEnabled = isOverlayWindowMode.exchange(enabled);
++    if (wasEnabled && !enabled) {
++        ClearOverlayStream();
++    }
++}
++
++bool IsOverlayWindowMode() { return isOverlayWindowMode; }
++
++// Dumps without throwing: player names are cut to a fixed size, which can split a UTF-8 sequence, and dump() throws
++// on invalid UTF-8 by default.
++static int sentCount = 0;
++
++static void SendJson(const json& message) {
++    try {
++        std::string text = message.dump(-1, ' ', false, json::error_handler_t::replace);
++        SendRawMsg(text);
++        sentCount++;
++        if (sentCount == 1 || sentCount % 600 == 0) {
++            Log("Overlay stream: %d messages sent, last one %d bytes", sentCount, (int)text.size());
++        }
++    } catch (const std::exception& error) {
++        Log("Overlay stream: cannot send the state: %s", error.what());
++    }
++}
++
++void ClearOverlayStream() {
++    if (!hasSentState || !IsWebSocketConnected()) {
++        hasSentState = false;
++        return;
++    }
++
++    hasSentState = false;
++    json message;
++    message["name"] = "overlay";
++    message["payload"] = nullptr;
++    SendJson(message);
++}
++
++// InputBitMask_t values, see ui/buttons_panel.cpp.
++struct NamedButton {
++    uint64_t mask;
++    const char* name;
++};
++
++static const NamedButton namedButtons[] = {
++    {0x8, "forward"},  {0x10, "back"},    {0x200, "left"},      {0x400, "right"},  {0x2, "jump"},
++    {0x4, "duck"},     {0x10000, "walk"}, {0x1, "attack"},      {0x800, "attack2"}, {0x20, "use"},
++    {0x2000, "reload"}, {0x800000000, "inspect"},
++};
++
++static int RoundToInt(float value) { return (int)lroundf(value); }
++
++static json BuildButtons() {
++    if (!IsButtonsOverlayVisible()) {
++        return nullptr;
++    }
++
++    uint64_t buttons = GetButtonsOverlayPressedButtons();
++    json pressed = json::array();
++    for (const NamedButton& button : namedButtons) {
++        if ((buttons & button.mask) != 0) {
++            pressed.push_back(button.name);
++        }
++    }
++
++    json state;
++    state["pressed"] = pressed;
++    state["speed"] = RoundToInt(GetButtonsOverlaySpeed());
++
++    return state;
++}
++
++static json BuildSpeedGraph() {
++    if (!IsSpeedOverlayVisible()) {
++        return nullptr;
++    }
++
++    // Large enough to keep off the stack.
++    static SpeedOverlaySample samples[speedOverlayMaxSamples];
++    SpeedOverlaySummary summary = {};
++    int count = GetSpeedOverlaySamples(samples, speedOverlayMaxSamples, &summary);
++    if (count == 0) {
++        return nullptr;
++    }
++
++    // [ticks ago, speed, limit, tagged, shots] per sample, oldest first, to keep the message small.
++    json list = json::array();
++    for (int i = 0; i < count; i++) {
++        const SpeedOverlaySample& sample = samples[i];
++        list.push_back({sample.ticksAgo, RoundToInt(sample.speed), RoundToInt(sample.limit), sample.isTagged ? 1 : 0,
++                        sample.shots});
++    }
++
++    json state;
++    state["speed"] = RoundToInt(summary.speed);
++    state["limit"] = RoundToInt(summary.limit);
++    state["weapon"] = summary.weaponName != NULL ? json(summary.weaponName) : json(nullptr);
++    state["tagged"] = summary.isTagged;
++    state["slowedTo"] = summary.slowedTo;
++    state["maxSamples"] = speedOverlayMaxSamples;
++    state["samples"] = list;
++
++    return state;
++}
++
++static json BuildVoice() {
++    if (!IsVoiceIndicatorVisible()) {
++        return nullptr;
++    }
++
++    VoiceIndicatorPlayer players[voiceIndicatorMaxPlayers];
++    int count = GetVoiceIndicatorPlayers(players, voiceIndicatorMaxPlayers);
++    json list = json::array();
++    for (int i = 0; i < count; i++) {
++        json player;
++        player["name"] = std::string(players[i].name, strnlen(players[i].name, sizeof(players[i].name)));
++        player["team"] = players[i].team;
++        player["muted"] = players[i].isMuted;
++        list.push_back(player);
++    }
++
++    return list;
++}
++
++void UpdateOverlayStream() {
++    if (!isOverlayWindowMode) {
++        return;
++    }
++    if (!IsWebSocketConnected()) {
++        static bool hasLoggedDisconnected = false;
++        if (!hasLoggedDisconnected) {
++            hasLoggedDisconnected = true;
++            Log("Overlay stream: not connected to the app, nothing sent");
++        }
++        return;
++    }
++
++    auto now = std::chrono::steady_clock::now();
++    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - lastSendTime).count();
++    if (hasSentState && elapsed < STREAM_INTERVAL_MS) {
++        return;
++    }
++    lastSendTime = now;
++
++    json payload;
++    payload["buttons"] = BuildButtons();
++    payload["speed"] = BuildSpeedGraph();
++    payload["voice"] = BuildVoice();
++
++    json message;
++    message["name"] = "overlay";
++    message["payload"] = payload;
++    SendJson(message);
++    hasSentState = true;
++}
+diff --git a/cs2-server-plugin/cs2-server-plugin/overlay_stream.h b/cs2-server-plugin/cs2-server-plugin/overlay_stream.h
+new file mode 100644
+index 0000000..162b708
+--- /dev/null
++++ b/cs2-server-plugin/cs2-server-plugin/overlay_stream.h
+@@ -0,0 +1,15 @@
++#pragma once
++
++// Overlay window mode: instead of drawing the buttons, speed and voice overlays over the game, the plugin sends their
++// state to the app over the WebSocket so the app can show them in a window of its own. The playback panel stays in
++// the game.
++
++void SetOverlayWindowMode(bool enabled);
++bool IsOverlayWindowMode();
++
++// Called every frame on the game's main thread while a demo plays. Sends the overlays' state a few dozen times a
++// second while the mode is on.
++void UpdateOverlayStream();
++
++// Tells the app there is nothing to show anymore, when the playback stops or the mode is turned off.
++void ClearOverlayStream();
 diff --git a/cs2-server-plugin/cs2-server-plugin/overlay_windows.cpp b/cs2-server-plugin/cs2-server-plugin/overlay_windows.cpp
 index 62efcff..73619a5 100644
 --- a/cs2-server-plugin/cs2-server-plugin/overlay_windows.cpp
@@ -372,10 +686,10 @@ index 5a3c153..14f8538 100644
  #define SCHEMA_FIELD_ID(id, className, fieldName, isOptional) FIELD_##id,
 diff --git a/cs2-server-plugin/cs2-server-plugin/speed_overlay.cpp b/cs2-server-plugin/cs2-server-plugin/speed_overlay.cpp
 new file mode 100644
-index 0000000..00372b0
+index 0000000..7102516
 --- /dev/null
 +++ b/cs2-server-plugin/cs2-server-plugin/speed_overlay.cpp
-@@ -0,0 +1,393 @@
+@@ -0,0 +1,421 @@
 +#include "speed_overlay.h"
 +
 +#include <atomic>
@@ -385,6 +699,7 @@ index 0000000..00372b0
 +
 +#include "log.h"
 +#include "maths.h"
++#include "overlay_stream.h"
 +#include "player_controllers.h"
 +#include "plugin.h"
 +
@@ -723,6 +1038,32 @@ index 0000000..00372b0
 +    panelFractionY = ClampToRange(fractionY, 0.f, 1.f);
 +}
 +
++int GetSpeedOverlaySamples(SpeedOverlaySample* samples, int maxCount, SpeedOverlaySummary* summary) {
++    std::lock_guard<std::mutex> lock(graphMutex);
++    if (graphCount == 0) {
++        return 0;
++    }
++
++    int newestTick = graph[newestGraphIndex].tick;
++    int count = 0;
++    for (int i = graphCount - 1; i >= 0 && count < maxCount; i--) {
++        const GraphSample& sample = graph[(newestGraphIndex - i + speedPanelMaxSamples) % speedPanelMaxSamples];
++        int ticksAgo = newestTick - sample.tick;
++        // Frames can skip ticks, so the ring may span more than the graph shows.
++        if (ticksAgo >= speedOverlayMaxSamples) {
++            continue;
++        }
++        samples[count++] = {ticksAgo, sample.speed, sample.limit, sample.isTagged, sample.shots};
++    }
++    summary->speed = currentSpeed;
++    summary->limit = currentLimit;
++    summary->weaponName = currentWeaponName;
++    summary->isTagged = isTagShown;
++    summary->slowedTo = lowestVelocityModifier;
++
++    return count;
++}
++
 +void LogSpeedOverlayState() {
 +    std::lock_guard<std::mutex> lock(graphMutex);
 +    Log("Speed overlay: %s, controller %d, speed %.0f, limit %.0f, weapon %s, %s", isOverlayVisible ? "shown" : "hidden",
@@ -732,7 +1073,8 @@ index 0000000..00372b0
 +
 +#ifdef _WIN32
 +void SpeedOverlayDrawFrame(float width, float height) {
-+    if (!isOverlayVisible || !isPlaybackActive) {
++    // In overlay window mode the app draws the graph.
++    if (!isOverlayVisible || !isPlaybackActive || IsOverlayWindowMode()) {
 +        return;
 +    }
 +
@@ -771,10 +1113,10 @@ index 0000000..00372b0
 +#endif
 diff --git a/cs2-server-plugin/cs2-server-plugin/speed_overlay.h b/cs2-server-plugin/cs2-server-plugin/speed_overlay.h
 new file mode 100644
-index 0000000..7aefd72
+index 0000000..8f7bb0b
 --- /dev/null
 +++ b/cs2-server-plugin/cs2-server-plugin/speed_overlay.h
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,51 @@
 +#pragma once
 +
 +// A speed graph of the spectated player drawn at the bottom of the screen: their horizontal speed over the last
@@ -798,6 +1140,29 @@ index 0000000..7aefd72
 +void ResetSpeedOverlay();
 +
 +void LogSpeedOverlayState();
++
++// Same span as the panel's graph: one demo tick per sample, 4 seconds at 64 ticks per second.
++constexpr int speedOverlayMaxSamples = 256;
++
++struct SpeedOverlaySample {
++    int ticksAgo;  // How many demo ticks before the newest sample this one is.
++    float speed;   // Horizontal speed in units per second.
++    float limit;   // Speed under which the weapon held then is accurate, 0 when it has none.
++    bool isTagged;
++    int shots;  // Shots fired during this tick.
++};
++
++struct SpeedOverlaySummary {
++    float speed;
++    float limit;
++    const char* weaponName;  // NULL when the active weapon has no accuracy limit or isn't known.
++    bool isTagged;
++    float slowedTo;  // Velocity modifier at its lowest since the hit, from 0 to 1.
++};
++
++// Copies the graph, oldest sample first, for the overlay window. Returns the number of samples, 0 when there is
++// nothing to show.
++int GetSpeedOverlaySamples(SpeedOverlaySample* samples, int maxCount, SpeedOverlaySummary* summary);
 +
 +#ifdef _WIN32
 +// Called by the render thread for every overlay frame.
@@ -1072,3 +1437,89 @@ index 0000000..3287ecc
 +};
 +
 +void DrawSpeedPanel(const SpeedPanelState& state, ImVec2 displaySize);
+diff --git a/cs2-server-plugin/cs2-server-plugin/voice_indicator.cpp b/cs2-server-plugin/cs2-server-plugin/voice_indicator.cpp
+index 1203bef..9c92797 100644
+--- a/cs2-server-plugin/cs2-server-plugin/voice_indicator.cpp
++++ b/cs2-server-plugin/cs2-server-plugin/voice_indicator.cpp
+@@ -5,6 +5,8 @@
+ #include <cstring>
+ #include <mutex>
+ 
++#include "overlay_stream.h"
++
+ static std::atomic<bool> isVoiceIndicatorVisible{true};
+ // Comes from the game thread, read by whatever draws the indicator. The count is atomic so IsVoiceIndicatorDrawn can
+ // read it without the lock, and is written under the mutex so it always matches the players.
+@@ -36,6 +38,16 @@ void SetVoiceIndicatorState(const VoiceIndicatorPlayer* players, int playerCount
+     PushState();
+ }
+ 
++int GetVoiceIndicatorPlayers(VoiceIndicatorPlayer* players, int maxCount) {
++    std::lock_guard<std::mutex> lock(talkingPlayersMutex);
++    int count = talkingPlayerCount < maxCount ? talkingPlayerCount.load() : maxCount;
++    if (count > 0) {
++        memcpy(players, talkingPlayers, sizeof(VoiceIndicatorPlayer) * count);
++    }
++
++    return count;
++}
++
+ #ifdef _WIN32
+ 
+ #include "overlay.h"
+@@ -45,7 +57,8 @@ void SetVoiceIndicatorState(const VoiceIndicatorPlayer* players, int playerCount
+ static void PushState() {}
+ 
+ void VoiceIndicatorDrawFrame() {
+-    if (!isVoiceIndicatorVisible) {
++    // In overlay window mode the app draws the indicator.
++    if (!isVoiceIndicatorVisible || IsOverlayWindowMode()) {
+         return;
+     }
+ 
+diff --git a/cs2-server-plugin/cs2-server-plugin/voice_indicator.h b/cs2-server-plugin/cs2-server-plugin/voice_indicator.h
+index a48438d..531bbf2 100644
+--- a/cs2-server-plugin/cs2-server-plugin/voice_indicator.h
++++ b/cs2-server-plugin/cs2-server-plugin/voice_indicator.h
+@@ -7,6 +7,9 @@ bool IsVoiceIndicatorVisible();
+ bool IsVoiceIndicatorDrawn();
+ void SetVoiceIndicatorState(const VoiceIndicatorPlayer* players, int playerCount);
+ 
++// Copies the players talking now, for the overlay window. Returns how many were copied.
++int GetVoiceIndicatorPlayers(VoiceIndicatorPlayer* players, int maxCount);
++
+ // Moves the panel's left middle point to these fractions of the display size, clamped to [0, 1], so it keeps its
+ // place when the resolution changes.
+ void SetVoiceIndicatorPosition(float fractionX, float fractionY);
+diff --git a/cs2-server-plugin/cs2-server-plugin/websocket.cpp b/cs2-server-plugin/cs2-server-plugin/websocket.cpp
+index 9371f39..e9995b6 100644
+--- a/cs2-server-plugin/cs2-server-plugin/websocket.cpp
++++ b/cs2-server-plugin/cs2-server-plugin/websocket.cpp
+@@ -113,6 +113,13 @@ void SendMsg(const json& message) {
+     }
+ }
+ 
++void SendRawMsg(const string& message) {
++    std::lock_guard<std::mutex> lock(wsMutex);
++    if (ws != NULL) {
++        ws->send(message);
++    }
++}
++
+ void SendStatusOk() {
+     json msg;
+     msg["name"] = "status";
+diff --git a/cs2-server-plugin/cs2-server-plugin/websocket.h b/cs2-server-plugin/cs2-server-plugin/websocket.h
+index 03c55da..da457d5 100644
+--- a/cs2-server-plugin/cs2-server-plugin/websocket.h
++++ b/cs2-server-plugin/cs2-server-plugin/websocket.h
+@@ -15,6 +15,9 @@ void StopWebSocketConnection();
+ // Sends a JSON message to the server when connected.
+ void SendMsg(const nlohmann::json& message);
+ 
++// Sends an already serialized message to the server when connected, silently dropped otherwise.
++void SendRawMsg(const std::string& message);
++
+ // Sends an acknowledgement to the server.
+ void SendStatusOk();
+ 

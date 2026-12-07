@@ -1,8 +1,10 @@
 # CS2 plugin changes
 
 `src-tauri/resources/cs2/server.dll` is CS Demo Manager's CS2 server plugin
-with one addition, the in-game speed graph (`csdm_speed_overlay`,
-`csdm_speed_overlay_pos`). `speed-overlay.patch` is that change against
+with two additions: the in-game speed graph (`csdm_speed_overlay`,
+`csdm_speed_overlay_pos`) and the overlay window mode (`csdm_overlay_window`),
+which sends the keystroke, speed and voice overlays to the client instead of
+drawing them over the game. `garam-plugin.patch` is that change against
 <https://github.com/akiver/cs-demo-manager> commit
 `51c92eca5ced16ac802821ab53f442d3c1814d14`.
 
@@ -14,7 +16,7 @@ git clone https://github.com/akiver/cs-demo-manager cs2-plugin
 cd cs2-plugin
 git checkout <commit above>
 git submodule update --init --recursive cs2-server-plugin
-git apply ..\speed-overlay.patch
+git apply ..\garam-plugin.patch
 powershell -ExecutionPolicy Bypass -File cs2-server-plugin\build.ps1
 # static\cs2\server.dll -> client src-tauri\resources\cs2\server.dll
 ```

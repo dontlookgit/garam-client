@@ -12,7 +12,7 @@ use anyhow::{anyhow, bail, Result};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc, watch};
 use tokio_tungstenite::tungstenite::Message;
 
 /// CS Demo Manager uses 4574; a different range avoids clashing with it.
@@ -22,6 +22,10 @@ pub struct PluginLink {
     pub port: u16,
     sender: Mutex<Option<mpsc::UnboundedSender<String>>>,
     incoming: broadcast::Sender<Value>,
+    /// The latest overlay state the plugin sent (`{"name":"overlay"}`), `None`
+    /// when there is nothing to show. Kept apart from `incoming`: it comes
+    /// ~30 times a second and only the newest one matters.
+    overlay: watch::Sender<Option<Value>>,
 }
 
 impl PluginLink {
@@ -36,10 +40,12 @@ impl PluginLink {
         let (port, listener) =
             bound.ok_or_else(|| anyhow!("no free local port for the CS2 plugin link"))?;
         let (incoming, _) = broadcast::channel(64);
+        let (overlay, _) = watch::channel(None);
         let link = Arc::new(Self {
             port,
             sender: Mutex::new(None),
             incoming,
+            overlay,
         });
         let accept_link = link.clone();
         tokio::spawn(async move {
@@ -74,8 +80,13 @@ impl PluginLink {
         while let Some(message) = read.next().await {
             match message {
                 Ok(Message::Text(text)) => {
-                    if let Ok(value) = serde_json::from_str::<Value>(&text) {
-                        let _ = self.incoming.send(value);
+                    if let Ok(mut value) = serde_json::from_str::<Value>(&text) {
+                        if value.get("name").and_then(Value::as_str) == Some("overlay") {
+                            let payload = value.get_mut("payload").map(Value::take);
+                            self.overlay.send_replace(payload.filter(|p| !p.is_null()));
+                        } else {
+                            let _ = self.incoming.send(value);
+                        }
                     }
                 }
                 Ok(Message::Close(_)) | Err(_) => break,
@@ -83,6 +94,7 @@ impl PluginLink {
             }
         }
         writer.abort();
+        self.overlay.send_replace(None);
         // Only forget the sender if a newer connection did not replace it.
         if let Ok(mut sender) = self.sender.lock() {
             if sender.as_ref().is_some_and(|s| s.same_channel(&tx)) {
@@ -90,6 +102,11 @@ impl PluginLink {
             }
         }
         Ok(())
+    }
+
+    /// Follows the overlay state the plugin sends.
+    pub fn overlay_states(&self) -> watch::Receiver<Option<Value>> {
+        self.overlay.subscribe()
     }
 
     pub fn connected(&self) -> bool {

@@ -72,6 +72,12 @@ impl ActionsFile {
         self.push(tick, format!("csdm_speed_overlay {}", u8::from(on)));
     }
 
+    /// Draws the overlays in Garam's overlay window instead of over the game.
+    /// Needs the Garam build of the plugin, like the speed graph.
+    pub fn overlay_window(&mut self, tick: i64, on: bool) {
+        self.push(tick, format!("csdm_overlay_window {}", u8::from(on)));
+    }
+
     pub fn stop(&mut self, tick: i64) {
         self.push(tick, "disconnect");
     }
@@ -131,6 +137,7 @@ pub struct Options {
     pub voices: VoiceMode,
     pub buttons_overlay: bool,
     pub speed_overlay: bool,
+    pub overlay_window: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -181,6 +188,7 @@ pub fn build(mode: &WatchMode, highlights: Option<&Value>, options: Options) -> 
     let mut file = ActionsFile::new();
     file.buttons_overlay(MIN_TICK, options.buttons_overlay);
     file.speed_overlay(MIN_TICK, options.speed_overlay);
+    file.overlay_window(MIN_TICK, options.overlay_window);
 
     match mode {
         WatchMode::Demo => {
@@ -393,6 +401,7 @@ mod tests {
             voices: VoiceMode::All,
             buttons_overlay: true,
             speed_overlay: true,
+            overlay_window: false,
         }
     }
 

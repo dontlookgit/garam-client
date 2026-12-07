@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Garam overlays</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="overlay.css" />
+    <script type="module" src="overlay.js"></script>
+  </head>
+  <body class="overlay-window">
+    <div id="waiting" class="ov-waiting">
+      <div class="ov-waiting-title">Waiting for CS2…</div>
+      <div class="muted">Watch a demo from Garam with “Overlay window” on in Settings. The keystrokes, speed graph and voice show up here.</div>
+    </div>
+    <main id="overlays" class="ov-grid" hidden>
+      <section id="keys-panel" class="ov-panel ov-keys" hidden>
+        <div class="ov-keys-grid">
+          <div class="ov-key" data-key="forward" style="grid-area: w">W</div>
+          <div class="ov-key" data-key="left" style="grid-area: a">A</div>
+          <div class="ov-key" data-key="back" style="grid-area: s">S</div>
+          <div class="ov-key" data-key="right" style="grid-area: d">D</div>
+          <div class="ov-key" data-key="duck" style="grid-area: c">Ctrl</div>
+          <div class="ov-key" data-key="walk" style="grid-area: sh">Shift</div>
+          <div class="ov-key" data-key="jump" style="grid-area: sp">Space</div>
+          <div class="ov-key" data-key="use" style="grid-area: e">E</div>
+          <div class="ov-key" data-key="reload" style="grid-area: r">R</div>
+          <div class="ov-mouse" style="grid-area: m">
+            <div class="ov-key ov-mouse-left" data-key="attack"></div>
+            <div class="ov-key ov-mouse-right" data-key="attack2"></div>
+          </div>
+        </div>
+        <div class="ov-keys-speed"><span id="keys-speed">0</span> <span class="muted">u/s</span></div>
+      </section>
+      <section id="voice-panel" class="ov-panel ov-voice" hidden>
+        <div class="ov-panel-title">Voice</div>
+        <div id="voice-list" class="ov-voice-list"></div>
+      </section>
+      <section id="speed-panel" class="ov-panel ov-speed" hidden>
+        <div class="ov-speed-head">
+          <div id="speed-tag" class="ov-tag" hidden><span class="ov-tag-pill">TAGGED</span> <span id="speed-slowed"></span></div>
+          <div id="speed-readout" class="ov-readout"></div>
+        </div>
+        <canvas id="speed-graph"></canvas>
+        <div id="speed-footer" class="ov-footer muted"></div>
+      </section>
+    </main>
+  </body>
+</html>
