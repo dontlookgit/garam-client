@@ -134,21 +134,40 @@ async fn me(state: State<'_, AppState>) -> CmdResult<Value> {
 
 #[tauri::command]
 async fn list_matches(state: State<'_, AppState>) -> CmdResult<Value> {
-    state
+    let mut matches = state
         .api()?
         .get_json("/api/client/v1/matches")
         .await
-        .map_err(anyhow_err)
+        .map_err(anyhow_err)?;
+    if let Some(list) = matches.as_array_mut() {
+        list.iter_mut().for_each(mark_cached);
+    }
+    Ok(matches)
 }
 
 #[tauri::command]
 async fn get_match(state: State<'_, AppState>, id: String) -> CmdResult<Value> {
     let id = valid_id(&id)?;
-    state
+    let mut meta = state
         .api()?
         .get_json(&format!("/api/client/v1/matches/{id}"))
         .await
-        .map_err(anyhow_err)
+        .map_err(anyhow_err)?;
+    mark_cached(&mut meta);
+    Ok(meta)
+}
+
+/// Sets `cached` on a match: whether its demo is already in the demo cache,
+/// so watching it needs no download.
+fn mark_cached(meta: &mut Value) {
+    let cached = meta
+        .get("id")
+        .and_then(Value::as_str)
+        .and_then(|id| valid_id(id).ok())
+        .is_some_and(|id| config::demo_cache_dir().join(format!("{id}.dem")).is_file());
+    if let Some(object) = meta.as_object_mut() {
+        object.insert("cached".into(), Value::Bool(cached));
+    }
 }
 
 #[tauri::command]
