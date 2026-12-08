@@ -89,6 +89,7 @@ const state = {
   matches: null,
   transfers: new Map(), // key -> {done,total}
   voiceOk: null,
+  me: undefined, // GET /me: { username, isAdmin, team }; null when it failed
 };
 
 function radarUrl(map) {
@@ -247,6 +248,7 @@ function renderLogin(view) {
         go.disabled = true;
         try {
           state.config = await invoke("sign_in", { serverUrl: server.value, username: user.value, password: pass.value });
+          state.me = undefined;
           renderAccount();
           state.matches = null;
           render();
@@ -278,6 +280,11 @@ function renderLogin(view) {
 
 // ---------------------------------------------------------------- library
 
+async function loadMe() {
+  if (state.me === undefined) state.me = await invoke("me").catch(() => null);
+  return state.me;
+}
+
 async function uploadFiles(paths) {
   if (!paths?.length) return;
   for (const path of paths) {
@@ -286,6 +293,21 @@ async function uploadFiles(paths) {
     try {
       const meta = await invoke("upload_demo", { path });
       note.remove();
+      if (meta.duplicateOf) {
+        // The server already has this exact file: point at that match.
+        const id = meta.duplicateOf;
+        toast(
+          h(
+            "span",
+            {},
+            `${name}: ${meta.message || "already on Garam"}. `,
+            h("a", { class: "toast-link", onclick: () => navigate("match", id) }, "Open it"),
+          ),
+          "",
+          9000,
+        );
+        continue;
+      }
       toast(`${name} uploaded and parsed: ${mapLabel(meta.map)}, ${meta.roundCount} rounds`, "ok");
     } catch (error) {
       note.remove();
@@ -301,6 +323,44 @@ async function uploadFiles(paths) {
 // The match's demo is already on this PC, so watching it starts without a download.
 function localBadge(m) {
   return m.cached ? h("span", { class: "badge local", title: "Already downloaded to this PC: watching starts without a download" }, "local") : null;
+}
+
+// Uploaded privately (or before teams existed): only the uploader and admins see it.
+function privateBadge(m) {
+  if (m.team || !m.owner) return null;
+  const mine = m.owner === state.config?.username;
+  return h("span", { class: "badge private", title: mine ? "Only you can see this demo" : `Only ${m.owner} can see this demo` }, "private");
+}
+
+// Share/unshare button for the uploader (or an admin).
+function shareButton(m, onChange) {
+  const me = state.me;
+  const mine = m.owner && m.owner === state.config?.username;
+  if (!m.owner || !(mine || me?.isAdmin)) return null;
+  if (!m.team && mine && !me?.team) return null; // no team to share with
+  const button = h(
+    "button",
+    {
+      class: "btn",
+      title: m.team ? `Shared with ${m.team}. Make it visible only to ${mine ? "you" : m.owner}.` : `Let ${mine ? "your" : `${m.owner}'s`} team see this demo`,
+      onclick: async () => {
+        button.disabled = true;
+        try {
+          const updated = await invoke("set_match_shared", { id: m.id, shared: !m.team });
+          m.team = updated.team ?? null;
+          const listed = state.matches?.find((x) => x.id === m.id);
+          if (listed) listed.team = m.team;
+          toast(m.team ? `Shared with ${m.team}` : "Now private: only the uploader can see it", "ok");
+          onChange();
+        } catch (error) {
+          button.disabled = false;
+          fail(error);
+        }
+      },
+    },
+    m.team ? "Make private" : "Share with team",
+  );
+  return button;
 }
 
 function matchCard(m) {
@@ -332,6 +392,7 @@ function matchCard(m) {
         h("span", {}, `${m.roundCount} rounds`),
         m.hasDemo ? h("span", { class: "badge good" }, "CS2 ready") : h("span", { class: "badge", title: "Parsed before the server kept demo files; re-upload to watch in CS2" }, "no demo file"),
         localBadge(m),
+        privateBadge(m),
         m.hasVoice ? h("span", { class: "badge good" }, "voice") : null,
       ),
     ),
@@ -341,12 +402,30 @@ function matchCard(m) {
 async function renderLibrary(view) {
   setCrumbs("Library");
   const search = h("input", { type: "text", class: "search", placeholder: "Search map, player, file…" });
+  const me = await loadMe();
+  const share = me?.team
+    ? h("input", {
+        type: "checkbox",
+        checked: state.config.shareUploads !== false,
+        onchange: async (event) => {
+          try {
+            state.config = await invoke("save_config", { update: { ...state.config, shareUploads: event.target.checked } });
+          } catch (error) {
+            fail(error);
+          }
+        },
+      })
+    : null;
   setActions(
+    share
+      ? h("label", { class: "share-toggle", title: "Unticked, new uploads are private: only you (and admins) can see them" }, share, `Share uploads with ${me.team}`)
+      : null,
     h("button", { class: "btn", onclick: () => { state.matches = null; render(); } }, "Refresh"),
     h("button", { class: "btn primary", onclick: async () => uploadFiles(await invoke("pick_demos")) }, "Upload demos"),
   );
   const list = h("div", { class: "cards" });
-  view.append(h("h2", {}, "Your demos"), h("div", { class: "sub" }, "Demos you and your team uploaded to Garam."), faceitBanner(), h("div", { class: "toolbar" }, search), list);
+  const sub = me?.team ? `Demos you uploaded and demos shared with ${me.team}.` : "Demos you uploaded to Garam.";
+  view.append(h("h2", {}, "Your demos"), h("div", { class: "sub" }, sub), faceitBanner(), h("div", { class: "toolbar" }, search), list);
 
   if (!state.matches) {
     list.replaceChildren(h("div", { class: "muted" }, "Loading…"));
@@ -479,7 +558,9 @@ async function renderMatch(view, id) {
   setCrumbs(back, mapLabel(meta.map), meta.sourceName || id);
   const server = { kind: "server", id };
   const canWatch = !!meta.hasDemo;
+  await loadMe();
   setActions(
+    shareButton(meta, () => render()),
     h(
       "button",
       { class: "btn primary", disabled: !canWatch, onclick: () => watch(server, { kind: "demo" }, mapLabel(meta.map)) },
@@ -508,7 +589,7 @@ async function renderMatch(view, id) {
       h(
         "div",
         {},
-        h("h2", {}, mapLabel(meta.map), " ", meta.platform ? h("span", { class: "badge accent" }, meta.platform) : null, " ", localBadge(meta)),
+        h("h2", {}, mapLabel(meta.map), " ", meta.platform ? h("span", { class: "badge accent" }, meta.platform) : null, " ", localBadge(meta), " ", privateBadge(meta)),
         h("div", { class: "muted" }, `${fmtDate(meta.createdAtMs)} · ${meta.roundCount} rounds · ${meta.sourceName || ""}`),
       ),
       h("div", { class: "match-score" }, h("span", { class: "ct" }, ct), h("span", { class: "dim" }, " : "), h("span", { class: "t" }, t)),
@@ -970,7 +1051,7 @@ async function renderSettings(view) {
         "div",
         { class: "row" },
         h("span", {}, "Signed in as ", h("b", {}, c.username)),
-        h("button", { class: "btn small", onclick: async () => { state.config = await invoke("sign_out"); state.matches = null; renderAccount(); render(); } }, "Sign out"),
+        h("button", { class: "btn small", onclick: async () => { state.config = await invoke("sign_out"); state.matches = null; state.me = undefined; renderAccount(); render(); } }, "Sign out"),
       )
     : h("div", { class: "row" }, h("span", { class: "muted" }, "Not signed in"), h("button", { class: "btn small", onclick: () => navigate("library") }, "Sign in"));
 

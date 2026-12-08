@@ -119,7 +119,9 @@ impl ServerApi {
 
     /// Streams a demo to `POST /matches`. The server parses it before
     /// answering, so the response arrives some seconds after the last byte.
-    pub async fn upload(&self, path: &Path, progress: Progress) -> Result<Value> {
+    /// `share` shares the match with the uploader's team. A demo already in
+    /// the library comes back as `{"duplicateOf": id, "message": ...}`.
+    pub async fn upload(&self, path: &Path, share: bool, progress: Progress) -> Result<Value> {
         let file = tokio::fs::File::open(path)
             .await
             .with_context(|| format!("open {}", path.display()))?;
@@ -144,13 +146,39 @@ impl ServerApi {
             .file_name(name)
             .mime_str("application/octet-stream")?;
         let form = reqwest::multipart::Form::new().part("file", part);
+        let share = if share { "team" } else { "private" };
         let response = self
-            .authed(self.client.post(self.url("/matches")))
+            .authed(self.client.post(self.url(&format!("/matches?share={share}"))))
             .multipart(form)
             .timeout(Duration::from_secs(30 * 60))
             .send()
             .await
             .context("upload demo")?;
+        if response.status() == StatusCode::CONFLICT {
+            let body: Value = response.json().await.unwrap_or(Value::Null);
+            let message = body
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("this demo is already being uploaded")
+                .to_string();
+            return match body.get("matchId").and_then(Value::as_str) {
+                Some(id) => Ok(serde_json::json!({ "duplicateOf": id, "message": message })),
+                None => bail!("{message}"),
+            };
+        }
+        Ok(Self::check(response).await?.json().await?)
+    }
+
+    /// `PATCH /matches/{id}`: shares a match with its uploader's team or
+    /// makes it private.
+    pub async fn set_match_shared(&self, id: &str, shared: bool) -> Result<Value> {
+        let response = self
+            .authed(self.client.patch(self.url(&format!("/matches/{id}"))))
+            .json(&serde_json::json!({ "shared": shared }))
+            .timeout(Duration::from_secs(30))
+            .send()
+            .await
+            .context("change sharing")?;
         Ok(Self::check(response).await?.json().await?)
     }
 
