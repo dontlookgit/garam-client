@@ -14,8 +14,8 @@ that touches the network, the disk or CS2 is in Rust (`src-tauri/src`).
 | Area | Details |
 |---|---|
 | **Sign in** | Exchanges your Garam username/password for a device token (`POST /api/client/v1/token`). The password is not stored; the token is kept in `%APPDATA%\Garam\config.json`. Sign out revokes it on the server. |
-| **Library** | Your and your team's demos from the site, with lineups, score and whether the demo can be opened in CS2 and has voice. |
-| **Upload** | “Upload demos” (file picker) or **On this PC → Upload**. Streams the `.dem` to `POST /matches`; the site parses it and stores it in your library. |
+| **Library** | Your demos and the ones shared with your team, with lineups, score and whether the demo can be opened in CS2 and has voice. Private demos show a **private** badge; on a demo you uploaded, **Share with team** / **Make private** changes who can see it (needs garam-web 0.7.0). |
+| **Upload** | “Upload demos” (file picker) or **On this PC → Upload**. Streams the `.dem` to `POST /matches`; the site parses it and stores it in your library. **Share uploads with &lt;team&gt;** in the library toolbar picks whether new uploads go to your team or stay private. A file that is already on Garam is not stored twice: the client links to the existing match (garam-web 0.7.0). |
 | **On this PC** | `.dem` files in CS2's `game\csgo\replays` folder and any folders you add. Watch them directly in CS2 or upload them. |
 | **Watch in CS2** | Downloads the demo from the site (cached in `%LOCALAPPDATA%\Garam Demos`), then starts `cs2.exe -insecure -novid +playdemo …`. |
 | **Highlights** | Per player: their kills or their deaths, seen from **their POV** or the **enemy's POV** (the victim for kills, the killer for deaths). Same pacing as CS Demo Manager: jump a few seconds before each kill, skip long gaps, stop after the last one. |

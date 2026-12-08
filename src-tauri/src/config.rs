@@ -35,6 +35,8 @@ pub struct Config {
     pub speed_overlay: bool,
     /// Show the overlays in a Garam window instead of over the game.
     pub overlay_window: bool,
+    /// Share uploads with the account's team (otherwise only the uploader sees them).
+    pub share_uploads: bool,
     /// Extra folders scanned for local `.dem` files.
     pub local_folders: Vec<String>,
 }
@@ -56,6 +58,7 @@ impl Default for Config {
             buttons_overlay: true,
             speed_overlay: true,
             overlay_window: false,
+            share_uploads: true,
             local_folders: Vec::new(),
         }
     }
@@ -81,7 +84,13 @@ pub struct PublicConfig {
     pub speed_overlay: bool,
     #[serde(default)]
     pub overlay_window: bool,
+    #[serde(default = "default_true")]
+    pub share_uploads: bool,
     pub local_folders: Vec<String>,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Config {
@@ -101,6 +110,7 @@ impl Config {
             buttons_overlay: self.buttons_overlay,
             speed_overlay: self.speed_overlay,
             overlay_window: self.overlay_window,
+            share_uploads: self.share_uploads,
             local_folders: self.local_folders.clone(),
         }
     }
@@ -131,6 +141,7 @@ impl Config {
         self.buttons_overlay = update.buttons_overlay;
         self.speed_overlay = update.speed_overlay;
         self.overlay_window = update.overlay_window;
+        self.share_uploads = update.share_uploads;
         self.local_folders = update
             .local_folders
             .into_iter()

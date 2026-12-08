@@ -356,7 +356,12 @@ fn progress_emitter(app: &AppHandle, event: &'static str, key: String) -> api::P
 }
 
 #[tauri::command]
-async fn upload_demo(app: AppHandle, state: State<'_, AppState>, path: String) -> CmdResult<Value> {
+async fn upload_demo(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    share: Option<bool>,
+) -> CmdResult<Value> {
     let file = PathBuf::from(&path);
     if !file
         .extension()
@@ -365,11 +370,20 @@ async fn upload_demo(app: AppHandle, state: State<'_, AppState>, path: String) -
         return Err("only .dem files can be uploaded".into());
     }
     let api = state.api()?;
+    let share = match share {
+        Some(share) => share,
+        None => state.config.lock().map_err(err)?.share_uploads,
+    };
     let progress = progress_emitter(&app, "upload-progress", path.clone());
-    let meta = api.upload(&file, progress).await.map_err(anyhow_err)?;
+    let meta = api.upload(&file, share, progress).await.map_err(anyhow_err)?;
     // The server keeps the uploaded bytes as they are, so the local file is
     // the match's demo: put it in the cache so watching it needs no download.
-    if let Some(id) = meta.get("id").and_then(Value::as_str) {
+    // A duplicate has the same bytes as the existing match (same SHA-256).
+    let id = meta
+        .get("id")
+        .or_else(|| meta.get("duplicateOf"))
+        .and_then(Value::as_str);
+    if let Some(id) = id {
         if let Ok(id) = valid_id(id) {
             if let Err(error) = cache_uploaded_demo(&file, id).await {
                 eprintln!("uploaded demo not cached: {error:#}");
@@ -395,6 +409,12 @@ async fn cache_uploaded_demo(file: &Path, id: &str) -> anyhow::Result<()> {
     }
     tokio::fs::rename(&part, &target).await?;
     Ok(())
+}
+
+#[tauri::command]
+async fn set_match_shared(state: State<'_, AppState>, id: String, shared: bool) -> CmdResult<Value> {
+    let id = valid_id(&id)?;
+    state.api()?.set_match_shared(id, shared).await.map_err(anyhow_err)
 }
 
 // ---- CS2 --------------------------------------------------------------------
@@ -677,6 +697,7 @@ pub fn run() {
             pick_folder,
             pick_demos,
             upload_demo,
+            set_match_shared,
             environment,
             close_cs2,
             remove_plugin,

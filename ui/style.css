@@ -242,6 +242,10 @@ input:focus, select:focus { border-color: var(--accent); }
 .badge.good { color: var(--green); border-color: rgba(78, 201, 176, 0.4); }
 .badge.accent { color: #7cc4ff; border-color: rgba(0, 120, 212, 0.5); }
 .badge.local { color: #d7ba7d; border-color: rgba(215, 186, 125, 0.45); }
+.badge.private { color: #c586c0; border-color: rgba(197, 134, 192, 0.45); }
+.share-toggle { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; color: var(--muted); font-size: 12px; cursor: pointer; white-space: nowrap; }
+.share-toggle input { margin: 0; }
+.toast-link { color: #7cc4ff; cursor: pointer; text-decoration: underline; }
 
 table.list { width: 100%; border-collapse: collapse; }
 table.list th {
