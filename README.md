@@ -70,6 +70,11 @@ recorded player slots: re-upload matches parsed before this version.
   (`/api/client/v1`); 0.8.0 (the Rails version with per-account and per-team
   libraries) is supported.
 
+If the public server address goes through a slow tunnel, set
+**Settings → Direct server address** to the server's `ip:port` on your LAN or
+VPN. The client connects there while still sending the configured URL's host
+name, which also keeps large demo uploads and downloads off the tunnel.
+
 ## Build and run
 
 Rust 1.85+ is enough; no Node or Tauri CLI is needed because the UI is plain

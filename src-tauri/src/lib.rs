@@ -49,7 +49,12 @@ impl AppState {
         if config.token.is_none() {
             return Err("sign in to your Garam server first".into());
         }
-        ServerApi::new(&config.server_url, config.token).map_err(anyhow_err)
+        ServerApi::new(
+            &config.server_url,
+            config.token.clone(),
+            Some(config.server_connect.as_str()),
+        )
+        .map_err(anyhow_err)
     }
 }
 
@@ -70,6 +75,10 @@ fn get_config(state: State<'_, AppState>) -> PublicConfig {
 
 #[tauri::command]
 fn save_config(state: State<'_, AppState>, update: PublicConfig) -> CmdResult<PublicConfig> {
+    let connect = update.server_connect.trim();
+    if !connect.is_empty() && connect.parse::<std::net::SocketAddr>().is_err() {
+        return Err("the direct address must be an IP and port, e.g. 100.89.76.55:4000".into());
+    }
     let mut config = state.config.lock().map_err(err)?;
     config.apply(update);
     config::save(&config).map_err(anyhow_err)?;
@@ -84,7 +93,9 @@ async fn sign_in(
     password: String,
 ) -> CmdResult<PublicConfig> {
     let server_url = config::normalize_server_url(&server_url);
-    let api = ServerApi::new(&server_url, None).map_err(anyhow_err)?;
+    // Signing in goes through the public address; the optional direct route
+    // only takes effect once the URL is saved and matches the current server.
+    let api = ServerApi::new(&server_url, None, None).map_err(anyhow_err)?;
     let info = api.info().await.map_err(|e| {
         format!("could not reach a Garam server at {server_url}: {e:#}")
     })?;
@@ -102,6 +113,9 @@ async fn sign_in(
         .ok_or("the server did not return a token")?
         .to_string();
     let mut config = state.config.lock().map_err(err)?;
+    if config.server_url != server_url {
+        config.server_connect.clear();
+    }
     config.server_url = server_url;
     config.token = Some(token);
     config.username = response

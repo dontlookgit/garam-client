@@ -2,6 +2,7 @@
 //! `/matches` endpoints). Runs in Rust so the token never reaches the webview
 //! and large uploads/downloads stream from disk.
 
+use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,15 +24,34 @@ pub struct ServerApi {
 pub type Progress = Arc<dyn Fn(u64, u64) + Send + Sync>;
 
 impl ServerApi {
-    pub fn new(base: &str, token: Option<String>) -> Result<Self> {
-        let base = crate::config::normalize_server_url(base);
+    pub fn new(base: &str, token: Option<String>, connect: Option<&str>) -> Result<Self> {
+        let mut base = crate::config::normalize_server_url(base);
         if !(base.starts_with("http://") || base.starts_with("https://")) {
             bail!("the server URL must start with http:// or https://");
         }
-        let client = Client::builder()
+        let mut builder = Client::builder()
             .user_agent(concat!("garam-client/", env!("CARGO_PKG_VERSION")))
-            .connect_timeout(Duration::from_secs(10))
-            .build()?;
+            .connect_timeout(Duration::from_secs(10));
+        if let Some(connect) = connect.map(str::trim).filter(|c| !c.is_empty()) {
+            // Connect to the direct address but keep the URL's host name: it
+            // is part of the HTTP Host header, and servers behind a proxy
+            // often route on it. The port has to match the direct service.
+            let addr: SocketAddr = connect.parse().with_context(|| {
+                format!(
+                    "the direct address {connect:?} must be an IP and port, e.g. 100.89.76.55:4000"
+                )
+            })?;
+            let mut url = reqwest::Url::parse(&base).context("server URL")?;
+            let host = url
+                .host_str()
+                .context("the server URL has no host name")?
+                .to_string();
+            url.set_port(Some(addr.port()))
+                .map_err(|_| anyhow!("the server URL cannot use port {}", addr.port()))?;
+            base = url.to_string().trim_end_matches('/').to_string();
+            builder = builder.resolve(&host, addr);
+        }
+        let client = builder.build()?;
         Ok(Self {
             client,
             base,

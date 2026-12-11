@@ -1013,6 +1013,7 @@ async function renderSettings(view) {
   const c = state.config;
   const field = (type, key, attrs = {}) => h("input", { type, value: c[key] ?? "", ...attrs });
   const serverUrl = field("text", "serverUrl", { placeholder: "https://example.com/garam" });
+  const serverConnect = field("text", "serverConnect", { placeholder: "100.89.76.55:4000 (optional)" });
   const cs2Folder = field("text", "cs2Folder", { placeholder: "Auto-detected from Steam" });
   const displayMode = h(
     "select",
@@ -1062,6 +1063,7 @@ async function renderSettings(view) {
         update: {
           ...c,
           serverUrl: serverUrl.value,
+          serverConnect: serverConnect.value,
           cs2Folder: cs2Folder.value,
           displayMode: displayMode.value,
           width: Number(width.value) || 1920,
@@ -1101,7 +1103,17 @@ async function renderSettings(view) {
     h("div", { class: "sub" }, "Server, CS2 and playback options."),
     faceitBanner(),
     h("h3", {}, "Garam server"),
-    h("div", { class: "form" }, h("label", {}, "Server URL"), serverUrl, h("label", {}, "Account"), account),
+    h(
+      "div",
+      { class: "form" },
+      h("label", {}, "Server URL"),
+      serverUrl,
+      h("label", {}, "Direct server address (optional)"),
+      serverConnect,
+      h("div", { class: "hint" }, "IP:port to connect to instead of the URL's DNS. Use it when the public URL goes through a slow tunnel; the server URL's host name is still sent."),
+      h("label", {}, "Account"),
+      account,
+    ),
     h("h3", {}, "Counter-Strike 2"),
     h(
       "div",

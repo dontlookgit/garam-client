@@ -10,6 +10,10 @@ use serde::{Deserialize, Serialize};
 pub struct Config {
     /// Base URL of the Garam site, e.g. `https://garam.example.com`.
     pub server_url: String,
+    /// Optional `ip:port` to connect to instead of resolving the server URL's
+    /// host. The URL (host name and path) still decides the `Host` header and
+    /// paths, so a server behind a tunnel can be reached directly on a LAN/VPN.
+    pub server_connect: String,
     /// Bearer token from `POST /api/client/v1/token`. Never sent to the UI.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub token: Option<String>,
@@ -45,6 +49,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             server_url: "http://127.0.0.1:3000".into(),
+            server_connect: String::new(),
             token: None,
             username: None,
             cs2_folder: String::new(),
@@ -69,6 +74,8 @@ impl Default for Config {
 #[serde(rename_all = "camelCase")]
 pub struct PublicConfig {
     pub server_url: String,
+    #[serde(default)]
+    pub server_connect: String,
     pub username: Option<String>,
     pub signed_in: bool,
     pub cs2_folder: String,
@@ -97,6 +104,7 @@ impl Config {
     pub fn public(&self) -> PublicConfig {
         PublicConfig {
             server_url: self.server_url.clone(),
+            server_connect: self.server_connect.clone(),
             username: self.username.clone(),
             signed_in: self.token.is_some(),
             cs2_folder: self.cs2_folder.clone(),
@@ -119,9 +127,14 @@ impl Config {
     /// belongs to the old server.
     pub fn apply(&mut self, update: PublicConfig) {
         let server_url = normalize_server_url(&update.server_url);
-        if server_url != self.server_url {
+        let server_changed = server_url != self.server_url;
+        if server_changed {
             self.token = None;
             self.username = None;
+            // The direct route belongs to the old server.
+            self.server_connect.clear();
+        } else {
+            self.server_connect = update.server_connect.trim().to_string();
         }
         self.server_url = server_url;
         self.cs2_folder = update.cs2_folder.trim().to_string();
