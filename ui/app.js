@@ -325,31 +325,67 @@ function localBadge(m) {
   return m.cached ? h("span", { class: "badge local", title: "Already downloaded to this PC: watching starts without a download" }, "local") : null;
 }
 
-// Uploaded privately (or before teams existed): only the uploader and admins see it.
-function privateBadge(m) {
-  if (m.team || !m.owner) return null;
-  const mine = m.owner === state.config?.username;
-  return h("span", { class: "badge private", title: mine ? "Only you can see this demo" : `Only ${m.owner} can see this demo` }, "private");
+// The signed-in username. Usernames are case-insensitive (garam-web 0.8
+// lowercases them), and /me is fresher than the name saved at sign-in.
+function myName() {
+  return (state.me?.username || state.config?.username || "").toLowerCase();
 }
 
-// Share/unshare button for the uploader (or an admin).
+function isMine(m) {
+  return !!m.owner && m.owner.toLowerCase() === myName();
+}
+
+// garam-web 0.8 keeps demos in libraries: each account's own ("user") and
+// each team's ("team"). Older servers send no `library`: every demo is then
+// the uploader's, shared with at most one team.
+function inTeamLibrary(m) {
+  return m.library?.kind === "team";
+}
+
+// Uploaded privately (or before teams existed): only the uploader and admins see it.
+function privateBadge(m) {
+  if (m.team || inTeamLibrary(m) || !m.owner) return null;
+  return h("span", { class: "badge private", title: isMine(m) ? "Only you can see this demo" : `Only ${m.owner} can see this demo` }, "private");
+}
+
+// Where a shared demo lives: a team's library, or a personal demo shared with teams.
+function teamBadge(m) {
+  if (inTeamLibrary(m)) {
+    const by = m.owner ? `, uploaded by ${m.owner}` : "";
+    return h("span", { class: "badge team", title: `In ${m.library.name}'s team library${by}` }, m.library.name);
+  }
+  if (!m.team) return null;
+  const extra = Math.max((m.sharedTeams?.length || 1) - 1, 0);
+  const label = extra ? `${m.team} +${extra}` : m.team;
+  const title = extra ? `Shared with ${m.team} and ${extra} more team${extra > 1 ? "s" : ""}` : `Shared with ${m.team}`;
+  return h("span", { class: "badge team", title }, label);
+}
+
+// Share/unshare button for the uploader (or an admin). Only personal demos
+// can be shared from the client; a demo in a team library is managed on the
+// website.
 function shareButton(m, onChange) {
   const me = state.me;
-  const mine = m.owner && m.owner === state.config?.username;
-  if (!m.owner || !(mine || me?.isAdmin)) return null;
+  const mine = isMine(m);
+  if (!m.owner || inTeamLibrary(m) || !(mine || me?.isAdmin)) return null;
   if (!m.team && mine && !me?.team) return null; // no team to share with
+  const listed = state.matches?.find((x) => x.id === m.id);
+  const teams = listed?.sharedTeams?.length || (m.team ? 1 : 0);
   const button = h(
     "button",
     {
       class: "btn",
-      title: m.team ? `Shared with ${m.team}. Make it visible only to ${mine ? "you" : m.owner}.` : `Let ${mine ? "your" : `${m.owner}'s`} team see this demo`,
+      title: m.team
+        ? `Shared with ${teams > 1 ? `${teams} teams` : m.team}. Make it visible only to ${mine ? "you" : m.owner}.`
+        : `Let ${mine ? "your" : `${m.owner}'s`} team see this demo`,
       onclick: async () => {
         button.disabled = true;
         try {
           const updated = await invoke("set_match_shared", { id: m.id, shared: !m.team });
           m.team = updated.team ?? null;
-          const listed = state.matches?.find((x) => x.id === m.id);
-          if (listed) listed.team = m.team;
+          if (updated.library) m.library = updated.library;
+          // The list's sharedTeams is now stale: reload it next time.
+          state.matches = null;
           toast(m.team ? `Shared with ${m.team}` : "Now private: only the uploader can see it", "ok");
           onChange();
         } catch (error) {
@@ -390,9 +426,10 @@ function matchCard(m) {
         { class: "card-meta" },
         h("span", {}, fmtDate(m.createdAtMs)),
         h("span", {}, `${m.roundCount} rounds`),
-        m.hasDemo ? h("span", { class: "badge good" }, "CS2 ready") : h("span", { class: "badge", title: "Parsed before the server kept demo files; re-upload to watch in CS2" }, "no demo file"),
+        m.hasDemo ? h("span", { class: "badge good" }, "CS2 ready") : h("span", { class: "badge", title: "The server does not have this match's .dem file (parsed before it kept demo files, or the server does not keep them); re-upload to watch in CS2" }, "no demo file"),
         localBadge(m),
         privateBadge(m),
+        teamBadge(m),
         m.hasVoice ? h("span", { class: "badge good" }, "voice") : null,
       ),
     ),
@@ -401,7 +438,7 @@ function matchCard(m) {
 
 async function renderLibrary(view) {
   setCrumbs("Library");
-  const search = h("input", { type: "text", class: "search", placeholder: "Search map, player, file…" });
+  const search = h("input", { type: "text", class: "search", placeholder: "Search map, player, team, file…" });
   const me = await loadMe();
   const share = me?.team
     ? h("input", {
@@ -424,7 +461,10 @@ async function renderLibrary(view) {
     h("button", { class: "btn primary", onclick: async () => uploadFiles(await invoke("pick_demos")) }, "Upload demos"),
   );
   const list = h("div", { class: "cards" });
-  const sub = me?.team ? `Demos you uploaded and demos shared with ${me.team}.` : "Demos you uploaded to Garam.";
+  const teams = me?.teams?.length ? me.teams : me?.team ? [me.team] : [];
+  const sub = teams.length
+    ? `Your own demos and the libraries of ${teams.length > 1 ? `your teams (${teams.join(", ")})` : teams[0]}.`
+    : "Demos you uploaded to Garam.";
   view.append(h("h2", {}, "Your demos"), h("div", { class: "sub" }, sub), faceitBanner(), h("div", { class: "toolbar" }, search), list);
 
   if (!state.matches) {
@@ -443,7 +483,7 @@ async function renderLibrary(view) {
   const draw = () => {
     const q = search.value.trim().toLowerCase();
     const items = state.matches.filter((m) =>
-      !q || [m.map, m.sourceName, ...(m.ctPlayers || []), ...(m.tPlayers || [])].join(" ").toLowerCase().includes(q),
+      !q || [m.map, m.sourceName, m.title, m.owner, m.team, m.library?.name, ...(m.ctPlayers || []), ...(m.tPlayers || [])].join(" ").toLowerCase().includes(q),
     );
     list.replaceChildren(
       ...(items.length
@@ -589,14 +629,14 @@ async function renderMatch(view, id) {
       h(
         "div",
         {},
-        h("h2", {}, mapLabel(meta.map), " ", meta.platform ? h("span", { class: "badge accent" }, meta.platform) : null, " ", localBadge(meta), " ", privateBadge(meta)),
+        h("h2", {}, mapLabel(meta.map), " ", meta.platform ? h("span", { class: "badge accent" }, meta.platform) : null, " ", localBadge(meta), " ", privateBadge(meta), " ", teamBadge(meta)),
         h("div", { class: "muted" }, `${fmtDate(meta.createdAtMs)} · ${meta.roundCount} rounds · ${meta.sourceName || ""}`),
       ),
       h("div", { class: "match-score" }, h("span", { class: "ct" }, ct), h("span", { class: "dim" }, " : "), h("span", { class: "t" }, t)),
     ),
     faceitBanner(),
     !canWatch
-      ? h("div", { class: "banner" }, "This match was uploaded before Garam kept demo files, so it cannot be opened in CS2. Upload the .dem again to watch it in-game.")
+      ? h("div", { class: "banner" }, "The server does not have this match's .dem file (it was parsed before Garam kept demo files, or the server does not keep them), so it cannot be opened in CS2. Upload the .dem again to watch it in-game.")
       : null,
     !hasSlots
       ? h("div", { class: "banner" }, "This match was parsed before player slots were recorded. Highlights and following a player in CS2 need a re-upload; the whole demo still plays.")

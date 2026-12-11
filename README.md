@@ -14,7 +14,7 @@ that touches the network, the disk or CS2 is in Rust (`src-tauri/src`).
 | Area | Details |
 |---|---|
 | **Sign in** | Exchanges your Garam username/password for a device token (`POST /api/client/v1/token`). The password is not stored; the token is kept in `%APPDATA%\Garam\config.json`. Sign out revokes it on the server. |
-| **Library** | Your demos and the ones shared with your team, with lineups, score and whether the demo can be opened in CS2 and has voice. Private demos show a **private** badge; on a demo you uploaded, **Share with team** / **Make private** changes who can see it (needs garam-web 0.7.0). |
+| **Library** | Your own library and the libraries of every team you belong to (garam-web 0.8 keeps a library per account and per team), with lineups, score and whether the demo can be opened in CS2 and has voice. Private demos show a **private** badge, team demos a badge with the team's name (`+N` when a personal demo is shared with more than one team). On a personal demo you uploaded, **Share with team** / **Make private** changes who can see it (needs garam-web 0.7.0); demos uploaded straight into a team library are managed on the website. |
 | **Upload** | “Upload demos” (file picker) or **On this PC → Upload**. Streams the `.dem` to `POST /matches`; the site parses it and stores it in your library. **Share uploads with &lt;team&gt;** in the library toolbar picks whether new uploads go to your team or stay private. A file that is already on Garam is not stored twice: the client links to the existing match (garam-web 0.7.0). |
 | **On this PC** | `.dem` files in CS2's `game\csgo\replays` folder and any folders you add. Watch them directly in CS2 or upload them. |
 | **Watch in CS2** | Downloads the demo from the site (cached in `%LOCALAPPDATA%\Garam Demos`), then starts `cs2.exe -insecure -novid +playdemo …`. |
@@ -67,7 +67,8 @@ recorded player slots: re-upload matches parsed before this version.
 - Steam running and CS2 installed (found from Steam's registry and
   `libraryfolders.vdf`, or set the folder in Settings).
 - A Garam server with the client API: garam-web 0.6.0 or newer
-  (`/api/client/v1`).
+  (`/api/client/v1`); 0.8.0 (the Rails version with per-account and per-team
+  libraries) is supported.
 
 ## Build and run
 
