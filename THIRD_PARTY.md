@@ -2,7 +2,7 @@
 
 ## CS Demo Manager CS2 server plugin
 
-`src-tauri/resources/cs2/server.dll` is the prebuilt CS2 server plugin from
+`resources/cs2/server.dll` is the prebuilt CS2 server plugin from
 CS Demo Manager (<https://github.com/akiver/cs-demo-manager>,
 `static/cs2/server.dll`), used to drive demo playback in CS2. Its source is
 in `cs2-server-plugin/` of that repository. The bundled DLL is built from

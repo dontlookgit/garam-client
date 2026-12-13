@@ -5,9 +5,10 @@ you and your team uploaded to Garam, uploads new ones (the site parses them),
 and plays demos inside CS2, including player highlights from your own or the
 enemy's view, in-game voice and a WASD/keystroke overlay.
 
-Built with Rust + [Tauri 2](https://tauri.app): the window is a WebView2 page
-(`ui/`, plain HTML/CSS/JS with the site's colours and layout), and everything
-that touches the network, the disk or CS2 is in Rust (`src-tauri/src`).
+Built with C# / .NET and WPF: the window is a WebView2 page (`ui/`, plain
+HTML/CSS/JS with the site's colours and layout), and everything that touches
+the network, the disk or CS2 is in C# (`src/Garam.Client`). The pages call it
+through `window.garam.invoke(command, args)` and `window.garam.listen(event, fn)`.
 
 ## What it does
 
@@ -35,7 +36,7 @@ This follows CS Demo Manager's approach
 (<https://github.com/akiver/cs-demo-manager>):
 
 1. The client copies CS Demo Manager's CS2 server plugin
-   (`src-tauri/resources/cs2/server.dll`, MIT licence; a build with the
+   (`resources/cs2/server.dll`, MIT licence; a build with the
    speed graph and the overlay window added, see `cs2-plugin/`) to
    `<CS2>\game\csgo\csdm\bin\server.dll` and adds `Game csgo/csdm` to
    `gameinfo.gi`, keeping `gameinfo.gi.backup`.
@@ -78,35 +79,33 @@ name, which also keeps large demo uploads and downloads off the tunnel.
 
 ## Build and run
 
-Rust 1.85+ is enough; no Node or Tauri CLI is needed because the UI is plain
-files.
+The .NET 11 SDK is enough; no Node is needed because the UI is plain files.
 
 ```powershell
-cd client\src-tauri
-cargo run            # debug build, opens the window
-cargo test           # unit tests (actions file, gameinfo patching, Steam libraries)
-cargo build --release --features custom-protocol
-# target\release\garam-client.exe
+dotnet run --project src\Garam.Client     # debug build, opens the window
+dotnet test                                # unit tests (actions file, gameinfo patching, Steam libraries, updater)
+dotnet publish src\Garam.Client -c Release -o publish
 ```
 
-`--features custom-protocol` makes it a production build (UI embedded in the
-exe), which is what the Tauri CLI does. The exe looks for the plugin in
-`cs2\server.dll` next to itself, falling back to `src-tauri/resources/cs2/`
-of the source tree. A portable build is therefore:
+A debug build serves the pages straight from the repository's `ui\` folder, so
+a UI change only needs a reload (F5, or right-click → Refresh; DevTools are on
+in debug builds). `publish\` is a self-contained build that does not need .NET
+installed:
 
 ```
-Garam\
-  Garam.exe                      (target\release\garam-client.exe, renamed)
-  cs2\server.dll                 (from src-tauri\resources\cs2)
+publish\
+  Garam.exe, *.dll           (the app and the .NET runtime)
+  ui\                        (the pages)
+  cs2\server.dll             (from resources\cs2)
   cs2\LICENSE-cs-demo-manager.txt
   THIRD_PARTY.md
 ```
 
-`dist\Garam-<version>-windows-x64.zip` is that folder zipped.
-
-For an installer, install the Tauri CLI (`cargo install tauri-cli`) and run
-`cargo tauri build`; it makes an NSIS setup that installs the plugin the same
-way.
+Zip that folder for a portable build. For the installer, install
+[NSIS 3](https://nsis.sourceforge.io) and run `makensis installer\garam.nsi`
+after publishing; it writes `dist\Garam_<version>_x64-setup.exe`, a per-user
+installer that installs into `%LOCALAPPDATA%\Garam` like the earlier Tauri
+builds did, so it replaces them in place.
 
 ## Releases and updates
 
@@ -121,15 +120,15 @@ digest (or the release's `SHA256SUMS`), runs it as a passive NSIS installer
 The changelog is saved in `%APPDATA%\Garam\config.json` before the installer
 starts; the restarted build shows it once and removes it. Unauthenticated
 GitHub API calls are rate-limited, so a failed check is silent (the manual
-check in Settings shows the error). Debug builds (`cargo run`) only check when
+check in Settings shows the error). Debug builds (`dotnet run`) only check when
 you press **Check for updates**, so starting one does not offer to replace
 your installed copy.
 
 To publish a version, keep these in sync and upload the setup to a GitHub
 release whose tag is `v<version>`:
 
-- `src-tauri/Cargo.toml` → `version`
-- `src-tauri/tauri.conf.json` → `version`
+- `src/Garam.Client/Garam.Client.csproj` → `<Version>`
+- `installer/garam.nsi` → `VERSION`
 - the release's `Garam_<version>_x64-setup.exe` (or any `*setup.exe`) and,
   optionally, `SHA256SUMS`; GitHub also records a SHA-256 digest for uploaded
   assets, which the client prefers.
@@ -141,12 +140,17 @@ an update; that is the only build the updater runs.
 
 | Path | What it is |
 |---|---|
-| `src-tauri/src/lib.rs` | Tauri commands used by the UI |
-| `src-tauri/src/api.rs` | Garam server client (token, upload/download streaming) |
-| `src-tauri/src/cs2.rs` | CS2/Steam detection, FACEIT check, plugin install, launch |
-| `src-tauri/src/playback.rs` | `<demo>.dem.json` actions, highlights logic |
-| `src-tauri/src/ws.rs` | WebSocket server the CS2 plugin connects to |
-| `src-tauri/src/config.rs` | Settings in `%APPDATA%\Garam\config.json` |
-| `src-tauri/src/updater.rs` | GitHub release check, installer download/checksum and launch |
+| `src/Garam.Client/App.cs` | Startup, windows, events to the pages |
+| `src/Garam.Client/WebWindow.cs` | WebView2 window and the `window.garam` bridge |
+| `src/Garam.Client/Commands.cs` | The commands the UI calls |
+| `src/Garam.Client/ServerApi.cs` | Garam server client (token, upload/download streaming) |
+| `src/Garam.Client/Cs2.cs` | CS2/Steam detection, FACEIT check, plugin install, launch |
+| `src/Garam.Client/Playback.cs` | `<demo>.dem.json` actions, highlights logic |
+| `src/Garam.Client/PluginLink.cs` | WebSocket server the CS2 plugin connects to |
+| `src/Garam.Client/Config.cs` | Settings in `%APPDATA%\Garam\config.json` |
+| `src/Garam.Client/Updater.cs` | GitHub release check, installer download/checksum and launch |
+| `tests/Garam.Client.Tests` | Unit tests |
 | `ui/` | The window: `app.js` (views), `keys.js` (keystrokes), `voice.js` (Opus voice) |
+| `resources/cs2/` | The bundled CS2 plugin and its licence |
+| `installer/garam.nsi` | NSIS installer script |
 | `THIRD_PARTY.md` | Licence of the bundled CS Demo Manager plugin |

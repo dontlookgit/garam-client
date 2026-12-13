@@ -1,11 +1,9 @@
-// Garam client UI. Talks to the Rust side through Tauri commands; never to
-// the server directly (the token stays in Rust).
+// Garam client UI. Talks to the C# side through window.garam (see
+// src/Garam.Client/WebWindow.cs); never to the server directly (the token stays in C#).
 import { parseVoice, voiceSupported, VoicePlayer } from "./voice.js";
 import { createKeyboard, drawTimeline, valueAt } from "./keys.js";
 
-const tauri = window.__TAURI__;
-const invoke = (cmd, args) => tauri.core.invoke(cmd, args);
-const listen = (event, fn) => tauri.event.listen(event, (e) => fn(e.payload));
+const { invoke, listen } = window.garam;
 
 // ---------------------------------------------------------------- helpers
 

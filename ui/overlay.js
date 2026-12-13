@@ -2,7 +2,7 @@
 // "Overlay window" is on (keystrokes, speed graph, voice), with the same
 // colors and rules as the plugin's in-game panels.
 
-const tauri = window.__TAURI__;
+const garam = window.garam;
 const $ = (id) => document.getElementById(id);
 
 const TEAM_T = 2;
@@ -213,9 +213,9 @@ function drawGraph(canvas, speed) {
 
 window.addEventListener("resize", () => render(latest));
 
-if (tauri) {
-  tauri.event.listen("overlay-state", (event) => setState(event.payload ?? null));
-  tauri.core.invoke("overlay_state").then((state) => setState(state ?? null)).catch(() => {});
+if (garam) {
+  garam.listen("overlay-state", (state) => setState(state ?? null));
+  garam.invoke("overlay_state").then((state) => setState(state ?? null)).catch(() => {});
 } else {
   render(null);
 }
