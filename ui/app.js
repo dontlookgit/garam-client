@@ -243,6 +243,7 @@ const state = {
   appVersion: null,
   checkingUpdate: false,
   updatePromptOpen: false,
+  libraryFilters: new Set(),
 };
 
 function radarUrl(map) {
@@ -496,8 +497,27 @@ function inTeamLibrary(m) {
 }
 
 // Uploaded privately (or before teams existed): only the uploader and admins see it.
+function isPrivateDemo(m) {
+  return !m.team && !inTeamLibrary(m) && !!m.owner;
+}
+
+function isTeamDemo(m) {
+  return !!m.team || inTeamLibrary(m);
+}
+
+const LIBRARY_FILTER_LABELS = { private: "Private", team: "Team", local: "Local" };
+
+// Visibility filters widen (Private or Team); Local narrows the result to
+// demos already downloaded to this PC. An empty set shows everything.
+function matchesLibraryFilters(m) {
+  const filters = state.libraryFilters;
+  const anyVisibility = filters.has("private") || filters.has("team");
+  const visible = (filters.has("private") && isPrivateDemo(m)) || (filters.has("team") && isTeamDemo(m));
+  return (!anyVisibility || visible) && (!filters.has("local") || !!m.cached);
+}
+
 function privateBadge(m) {
-  if (m.team || inTeamLibrary(m) || !m.owner) return null;
+  if (!isPrivateDemo(m)) return null;
   return h("span", { class: "badge private", title: isMine(m) ? "Only you can see this demo" : `Only ${m.owner} can see this demo` }, "private");
 }
 
@@ -613,12 +633,128 @@ async function renderLibrary(view) {
     h("button", { class: "btn", onclick: () => { state.matches = null; render(); } }, "Refresh"),
     h("button", { class: "btn primary", onclick: async () => uploadFiles(await invoke("pick_demos")) }, "Upload demos"),
   );
+
+  const filters = state.libraryFilters;
+  const filterLabel = h("span", { class: "filter-name" });
+  const filterMenu = h("div", { class: "filter-menu hidden", role: "group", "aria-label": "Library filters" });
+  const filterButton = h(
+    "button",
+    {
+      type: "button",
+      class: "btn filter-button",
+      title: "Filter demos by visibility and whether they are already on this PC",
+      "aria-haspopup": "true",
+      "aria-expanded": "false",
+    },
+    h("span", { class: "filter-prefix" }, "Filter:"),
+    filterLabel,
+    h("span", { class: "filter-chevron", "aria-hidden": "true" }, "▾"),
+  );
+  const filterWrap = h("div", { class: "filter-wrap" }, filterButton, filterMenu);
+  const filterSummary = () =>
+    filters.size
+      ? ["private", "team", "local"].filter((key) => filters.has(key)).map((key) => LIBRARY_FILTER_LABELS[key]).join(" + ")
+      : "All demos";
+
+  const syncFilters = () => {
+    filterLabel.textContent = filterSummary();
+    for (const input of filterMenu.querySelectorAll("input[data-filter]")) {
+      input.checked = filters.has(input.dataset.filter);
+    }
+    const all = filterMenu.querySelector(".filter-all");
+    if (all) {
+      all.classList.toggle("selected", !filters.size);
+      all.setAttribute("aria-pressed", String(!filters.size));
+      all.querySelector(".filter-check").textContent = filters.size ? "" : "✓";
+    }
+    draw();
+  };
+
+  const buildFilterMenu = () => {
+    const matches = state.matches || [];
+    const counts = { all: matches.length, private: 0, team: 0, local: 0 };
+    for (const m of matches) {
+      if (isPrivateDemo(m)) counts.private++;
+      if (isTeamDemo(m)) counts.team++;
+      if (m.cached) counts.local++;
+    }
+    const option = (key, label) =>
+      h(
+        "label",
+        { class: "filter-option" },
+        h("input", {
+          type: "checkbox",
+          "data-filter": key,
+          checked: filters.has(key),
+          onchange: (event) => {
+            if (event.target.checked) filters.add(key);
+            else filters.delete(key);
+            syncFilters();
+          },
+        }),
+        h("span", {}, label),
+        h("span", { class: "filter-count" }, String(counts[key])),
+      );
+    filterMenu.replaceChildren(
+      h(
+        "button",
+        {
+          type: "button",
+          class: `filter-all${filters.size ? "" : " selected"}`,
+          "aria-pressed": filters.size ? "false" : "true",
+          onclick: () => {
+            filters.clear();
+            syncFilters();
+          },
+        },
+        h("span", { class: "filter-check" }, filters.size ? "" : "✓"),
+        h("span", {}, "All demos"),
+        h("span", { class: "filter-count" }, String(counts.all)),
+      ),
+      h("div", { class: "filter-sep" }),
+      h("div", { class: "filter-section" }, "Visibility"),
+      option("private", "Private"),
+      option("team", "Team"),
+      h("div", { class: "filter-section" }, "On this PC"),
+      option("local", "Local"),
+    );
+    filterLabel.textContent = filterSummary();
+  };
+
+  const closeMenu = () => {
+    filterMenu.classList.add("hidden");
+    filterButton.setAttribute("aria-expanded", "false");
+    document.removeEventListener("click", onDocumentClick);
+    document.removeEventListener("keydown", onKeydown);
+  };
+  const onDocumentClick = (event) => {
+    if (!filterWrap.contains(event.target)) closeMenu();
+  };
+  const onKeydown = (event) => {
+    if (event.key === "Escape") {
+      closeMenu();
+      filterButton.focus();
+    }
+  };
+  const openMenu = () => {
+    buildFilterMenu();
+    filterMenu.classList.remove("hidden");
+    filterButton.setAttribute("aria-expanded", "true");
+    document.addEventListener("click", onDocumentClick);
+    document.addEventListener("keydown", onKeydown);
+  };
+  filterButton.addEventListener("click", () => {
+    if (filterMenu.classList.contains("hidden")) openMenu();
+    else closeMenu();
+  });
+
   const list = h("div", { class: "cards" });
   const teams = me?.teams?.length ? me.teams : me?.team ? [me.team] : [];
   const sub = teams.length
     ? `Your own demos and the libraries of ${teams.length > 1 ? `your teams (${teams.join(", ")})` : teams[0]}.`
     : "Demos you uploaded to Garam.";
-  view.append(h("h2", {}, "Your demos"), h("div", { class: "sub" }, sub), faceitBanner(), h("div", { class: "toolbar" }, search), list);
+  filterLabel.textContent = filterSummary();
+  view.append(h("h2", {}, "Your demos"), h("div", { class: "sub" }, sub), faceitBanner(), h("div", { class: "toolbar" }, filterWrap, h("div", { class: "grow" }), search), list);
 
   if (!state.matches) {
     list.replaceChildren(h("div", { class: "muted" }, "Loading…"));
@@ -632,18 +768,32 @@ async function renderLibrary(view) {
       }
       return;
     }
+    if (!filterMenu.classList.contains("hidden")) buildFilterMenu();
   }
-  const draw = () => {
+
+  function draw() {
+    if (!state.matches) return;
     const q = search.value.trim().toLowerCase();
-    const items = state.matches.filter((m) =>
-      !q || [m.map, m.sourceName, m.title, m.owner, m.team, m.library?.name, ...(m.ctPlayers || []), ...(m.tPlayers || [])].join(" ").toLowerCase().includes(q),
+    const items = state.matches.filter(
+      (m) =>
+        matchesLibraryFilters(m) &&
+        (!q ||
+          [m.map, m.sourceName, m.title, m.owner, m.team, m.library?.name, ...(m.ctPlayers || []), ...(m.tPlayers || [])]
+            .join(" ")
+            .toLowerCase()
+            .includes(q)),
     );
+    const emptyText = q
+      ? "No demo matches the search."
+      : !state.matches.length
+        ? "No demos yet. Upload one, or open “On this PC”."
+        : filters.size
+          ? "No demos match these filters."
+          : "No demos.";
     list.replaceChildren(
-      ...(items.length
-        ? items.map(matchCard)
-        : [h("div", { class: "empty" }, state.matches.length ? "No demo matches the search." : "No demos yet. Upload one, or open “On this PC”.")]),
+      ...(items.length ? items.map(matchCard) : [h("div", { class: "empty" }, emptyText)]),
     );
-  };
+  }
   search.addEventListener("input", draw);
   draw();
 }
