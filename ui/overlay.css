@@ -1,0 +1,100 @@
+/* The overlay window: the overlays the CS2 plugin would draw over the game,
+   with the plugin's colors (ui/overlay_palette.h). */
+/* The panels set their own display, which would otherwise beat [hidden]. */
+.overlay-window [hidden] { display: none !important; }
+
+body.overlay-window {
+  background: var(--bg-deep);
+  color: var(--text);
+  font: 13px var(--ui-font);
+  overflow: hidden;
+  user-select: none;
+}
+
+.ov-waiting {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+}
+.ov-waiting-title { color: var(--text-bright); font-size: 16px; font-weight: 600; }
+
+.ov-grid {
+  height: 100%;
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "keys voice"
+    "speed speed";
+}
+
+.ov-panel {
+  background: rgba(20, 20, 20, 0.85);
+  border: 2px solid rgba(120, 160, 220, 0.6);
+  border-radius: 8px;
+  padding: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+.ov-panel-title { color: var(--muted-dim); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }
+
+/* Keystrokes */
+.ov-keys { grid-area: keys; display: flex; flex-direction: column; gap: 8px; }
+.ov-keys-grid {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(4, 40px) 52px;
+  grid-template-rows: repeat(3, 34px);
+  grid-template-areas:
+    "e  w  r  .  m"
+    "a  s  d  .  m"
+    "c  sh sp sp m";
+}
+.ov-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(40, 40, 40, 0.8);
+  border: 2px solid rgba(90, 90, 90, 0.86);
+  border-radius: 4px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 40ms;
+}
+.ov-key.on { background: rgba(76, 175, 80, 0.9); border-color: rgb(140, 220, 140); }
+.ov-mouse { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; height: 62px; }
+.ov-mouse-left { border-radius: 22px 4px 4px 4px; }
+.ov-mouse-right { border-radius: 4px 22px 4px 4px; }
+.ov-keys-speed { font: 600 18px var(--mono-font); color: var(--text-bright); text-align: center; }
+
+/* Voice */
+.ov-voice { grid-area: voice; overflow: hidden; }
+.ov-voice-list { display: flex; flex-direction: column; gap: 4px; }
+.ov-voice-player { display: flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-voice-player::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.ov-voice-player.ct { color: rgb(93, 160, 255); }
+.ov-voice-player.t { color: rgb(255, 170, 60); }
+.ov-voice-player.other { color: rgb(200, 200, 200); }
+.ov-voice-player.muted { opacity: 0.5; }
+.ov-voice-empty { color: var(--muted-dim); }
+
+/* Speed graph */
+.ov-speed { grid-area: speed; display: flex; flex-direction: column; gap: 6px; }
+.ov-speed.tagged { border-color: rgb(240, 80, 80); }
+.ov-speed-head { display: flex; align-items: baseline; gap: 8px; min-height: 22px; }
+.ov-tag { color: rgb(240, 80, 80); font-weight: 600; }
+.ov-tag-pill { background: rgb(240, 80, 80); color: #fff; border-radius: 4px; padding: 1px 6px; font-size: 11px; }
+.ov-readout { margin-left: auto; white-space: nowrap; }
+.ov-readout .accurate { color: rgb(140, 220, 140); font-weight: 600; }
+.ov-readout .inaccurate { color: rgb(255, 170, 60); font-weight: 600; }
+.ov-readout .value { color: #fff; font: 600 17px var(--mono-font); }
+#speed-graph { flex: 1; width: 100%; min-height: 60px; }
+.ov-footer { font-size: 12px; }

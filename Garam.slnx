@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Garam.Client/Garam.Client.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Garam.Client.Tests/Garam.Client.Tests.csproj" />
+  </Folder>
+</Solution>

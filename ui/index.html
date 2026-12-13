@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Garam</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <aside class="rail">
+        <div class="rail-logo" aria-hidden="true">◈</div>
+        <div class="rail-title">Garam<span>Demo Client</span></div>
+        <nav class="rail-nav">
+          <button class="rail-item active" type="button" data-view="library">
+            <span class="rail-icon" aria-hidden="true">▤</span><span>Library</span>
+          </button>
+          <button class="rail-item" type="button" data-view="local">
+            <span class="rail-icon" aria-hidden="true">▣</span><span>On this PC</span>
+          </button>
+          <button class="rail-item" type="button" data-view="settings">
+            <span class="rail-icon" aria-hidden="true">⚙</span><span>Settings</span>
+          </button>
+        </nav>
+        <div class="rail-account" id="railAccount"></div>
+        <div class="rail-foot" id="railEnv"></div>
+      </aside>
+      <main class="workspace">
+        <header class="topbar">
+          <div class="crumbs" id="crumbs"></div>
+          <div class="topbar-actions" id="topActions"></div>
+        </header>
+        <section class="view" id="view"></section>
+      </main>
+    </div>
+    <div class="toasts" id="toasts"></div>
+  </body>
+</html>
