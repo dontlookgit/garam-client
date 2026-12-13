@@ -27,6 +27,7 @@ that touches the network, the disk or CS2 is in Rust (`src-tauri/src`).
 | **Overlay window** | With "Overlay window" on in Settings, the keystrokes, speed graph and voice indicator are drawn in a separate Garam window instead of over the game (`csdm_overlay_window`): the plugin sends their state to the client about 30 times a second. The playback controls stay in CS2. |
 | **Keystrokes & voice in the client** | Match page → Rounds: a timeline of the player's W/A/S/D, jump, crouch, walk and fire presses parsed by the site, a live keyboard, and the round's voice comms (decoded with WebCodecs), played in sync. |
 | **FACEIT guard** | Refuses to start CS2, or send a demo to a running CS2, while any `FACEIT*.exe` process (FACEIT client / anti-cheat service) is running, and shows a red banner. |
+| **Updates** | At startup, asks the GitHub releases API for a newer version, shows the commits since the running version and offers to install the NSIS setup. The installer runs passively, restarts Garam, and the new build shows the update's changelog once. A manual check is in Settings → Updates. |
 
 ## How CS2 playback works
 
@@ -107,6 +108,35 @@ For an installer, install the Tauri CLI (`cargo install tauri-cli`) and run
 `cargo tauri build`; it makes an NSIS setup that installs the plugin the same
 way.
 
+## Releases and updates
+
+The client updates from
+<https://github.com/dontlookgit/garam-client/releases>. On every start it calls
+`/repos/dontlookgit/garam-client/releases/latest`, compares the tag with the
+app version, and fetches `/compare/v<old>...v<new>` for the commit list. If the
+user accepts, it downloads the release's `*-setup.exe`, checks GitHub's SHA-256
+digest (or the release's `SHA256SUMS`), runs it as a passive NSIS installer
+(`/P /R`), and exits so the installer can replace it and restart Garam.
+
+The changelog is saved in `%APPDATA%\Garam\config.json` before the installer
+starts; the restarted build shows it once and removes it. Unauthenticated
+GitHub API calls are rate-limited, so a failed check is silent (the manual
+check in Settings shows the error). Debug builds (`cargo run`) only check when
+you press **Check for updates**, so starting one does not offer to replace
+your installed copy.
+
+To publish a version, keep these in sync and upload the setup to a GitHub
+release whose tag is `v<version>`:
+
+- `src-tauri/Cargo.toml` → `version`
+- `src-tauri/tauri.conf.json` → `version`
+- the release's `Garam_<version>_x64-setup.exe` (or any `*setup.exe`) and,
+  optionally, `SHA256SUMS`; GitHub also records a SHA-256 digest for uploaded
+  assets, which the client prefers.
+
+Portable users are moved to the per-user installer the first time they accept
+an update; that is the only build the updater runs.
+
 ## Files
 
 | Path | What it is |
@@ -117,5 +147,6 @@ way.
 | `src-tauri/src/playback.rs` | `<demo>.dem.json` actions, highlights logic |
 | `src-tauri/src/ws.rs` | WebSocket server the CS2 plugin connects to |
 | `src-tauri/src/config.rs` | Settings in `%APPDATA%\Garam\config.json` |
+| `src-tauri/src/updater.rs` | GitHub release check, installer download/checksum and launch |
 | `ui/` | The window: `app.js` (views), `keys.js` (keystrokes), `voice.js` (Opus voice) |
 | `THIRD_PARTY.md` | Licence of the bundled CS Demo Manager plugin |

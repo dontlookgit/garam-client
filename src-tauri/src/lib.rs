@@ -4,6 +4,7 @@ mod api;
 mod config;
 mod cs2;
 mod playback;
+mod updater;
 mod ws;
 
 use std::path::{Path, PathBuf};
@@ -37,6 +38,7 @@ struct AppState {
     config: Mutex<Config>,
     link: Arc<PluginLink>,
     game: Arc<Mutex<Option<GameSession>>>,
+    update: Mutex<Option<updater::AvailableUpdate>>,
 }
 
 impl AppState {
@@ -658,8 +660,76 @@ fn open_cache_folder() -> CmdResult<String> {
 }
 
 #[tauri::command]
-fn app_info() -> Value {
-    json!({ "version": env!("CARGO_PKG_VERSION") })
+fn app_info(app: AppHandle) -> Value {
+    json!({ "version": app.package_info().version.to_string() })
+}
+
+// ---- Updates ----------------------------------------------------------------
+
+/// Asks GitHub for the latest release and remembers it for `install_update`.
+#[tauri::command]
+async fn check_for_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    manual: bool,
+) -> CmdResult<Option<updater::UpdateInfo>> {
+    // A debug build (cargo run) should not offer to replace the installed app
+    // every time it starts; the Settings button still checks on demand.
+    if cfg!(debug_assertions) && !manual {
+        return Ok(None);
+    }
+    let current = app.package_info().version.clone();
+    let found = updater::check(&current).await.map_err(anyhow_err)?;
+    let info = found.as_ref().map(|update| update.info.clone());
+    *state.update.lock().map_err(err)? = found;
+    Ok(info)
+}
+
+/// Downloads the checked update, remembers its changelog and starts the
+/// installer. The installer closes this process and starts the new version.
+#[tauri::command]
+async fn install_update(app: AppHandle, state: State<'_, AppState>) -> CmdResult<()> {
+    let update = state
+        .update
+        .lock()
+        .map_err(err)?
+        .clone()
+        .ok_or("no update has been checked yet")?;
+    let installer = updater::download(&app, &update).await.map_err(anyhow_err)?;
+    {
+        let mut config = state.config.lock().map_err(err)?;
+        config.pending_update = Some(update.pending());
+        config::save(&config).map_err(anyhow_err)?;
+    }
+    updater::launch_installer(&installer).map_err(anyhow_err)?;
+    // Let the UI show "Installing…" before the installer closes the window.
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(900)).await;
+        app.exit(0);
+    });
+    Ok(())
+}
+
+/// The changelog of the update that produced this build, if any.
+#[tauri::command]
+fn take_pending_changelog(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> CmdResult<Option<updater::PendingUpdate>> {
+    let mut config = state.config.lock().map_err(err)?;
+    let Some(pending) = config.pending_update.take() else {
+        return Ok(None);
+    };
+    config::save(&config).map_err(anyhow_err)?;
+    // Only show it when the install actually ran: an update that failed to
+    // replace the old build should not show a changelog for a version the
+    // user is not running.
+    if pending.version == app.package_info().version.to_string() {
+        Ok(Some(pending))
+    } else {
+        Ok(None)
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -692,6 +762,7 @@ pub fn run() {
                 config: Mutex::new(config),
                 link,
                 game: Arc::new(Mutex::new(None)),
+                update: Mutex::new(None),
             });
             Ok(())
         })
@@ -720,6 +791,9 @@ pub fn run() {
             open_overlay_window,
             overlay_state,
             app_info,
+            check_for_update,
+            install_update,
+            take_pending_changelog,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the Garam client");

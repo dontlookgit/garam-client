@@ -25,6 +25,8 @@ tokio-tungstenite = "0.26"
 sysinfo = "0.33"
 anyhow = "1"
 dirs = "6"
+semver = "1"
+sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"

@@ -70,6 +70,156 @@ function confirmModal(title, text, okLabel = "OK", danger = false) {
   });
 }
 
+function commitRows(commits) {
+  return h(
+    "div",
+    { class: "commit-list" },
+    ...commits.map((commit) =>
+      h(
+        "div",
+        { class: "commit" },
+        h("code", { class: "commit-sha" }, String(commit.sha || "").slice(0, 7)),
+        h(
+          "div",
+          { class: "commit-body" },
+          h("div", { class: "commit-msg" }, commit.message || "(no message)"),
+          commit.author ? h("div", { class: "commit-author" }, commit.author) : null,
+        ),
+      ),
+    ),
+  );
+}
+
+function updateChanges(update) {
+  const commits = Array.isArray(update.commits) ? update.commits : [];
+  if (commits.length) return [h("h3", {}, "Commit changes"), commitRows(commits)];
+  return [
+    h("h3", {}, "Release notes"),
+    h("pre", { class: "release-notes" }, update.notes || "No changelog was published for this release."),
+  ];
+}
+
+function showUpdatePrompt(update) {
+  return new Promise((resolve) => {
+    let unlisten = null;
+    const close = () => {
+      if (unlisten) unlisten();
+      back.remove();
+      resolve();
+    };
+    const bar = h("div", { class: "progress" }, h("div"));
+    const status = h("div", { class: "dim", style: "margin-top:8px" });
+    const progress = h("div", { class: "hidden" }, bar, status);
+    const installBtn = h("button", { class: "btn primary", onclick: install }, "Install update");
+    const laterBtn = h("button", { class: "btn", onclick: close }, "Later");
+    const back = h(
+      "div",
+      { class: "modal-back" },
+      h(
+        "div",
+        { class: "modal wide" },
+        h("h2", {}, "Update available"),
+        h(
+          "div",
+          { class: "update-versions" },
+          h("span", { class: "badge accent" }, `${update.currentVersion} → ${update.version}`),
+          update.size ? h("span", { class: "dim" }, `${fmtSize(update.size)} installer`) : null,
+        ),
+        h("div", { class: "sub", style: "margin-top:10px" }, update.name || `Garam ${update.version} is available.`),
+        ...updateChanges(update),
+        h(
+          "div",
+          { class: "dim", style: "margin-top:12px" },
+          "Garam will download the installer, then close and restart to finish the update.",
+        ),
+        progress,
+        h("div", { class: "actions" }, laterBtn, installBtn),
+      ),
+    );
+    document.body.append(back);
+
+    async function install() {
+      installBtn.disabled = true;
+      laterBtn.disabled = true;
+      progress.classList.remove("hidden");
+      status.textContent = "Downloading the installer…";
+      try {
+        unlisten = await listen("update-progress", ({ done, total }) => {
+          const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
+          bar.firstChild.style.width = `${pct}%`;
+          status.textContent = total
+            ? `Downloading the installer… ${pct}% (${fmtSize(done)} of ${fmtSize(total)})`
+            : `Downloading the installer… ${fmtSize(done)}`;
+        });
+        await invoke("install_update");
+        status.textContent = "Installing… Garam will close and restart.";
+      } catch (error) {
+        if (unlisten) unlisten();
+        unlisten = null;
+        progress.classList.add("hidden");
+        installBtn.disabled = false;
+        laterBtn.disabled = false;
+        fail(error);
+      }
+    }
+  });
+}
+
+async function showInstalledChangelog() {
+  let pending;
+  try {
+    pending = await invoke("take_pending_changelog");
+  } catch {
+    return;
+  }
+  if (!pending) return;
+  await new Promise((resolve) => {
+    const back = h(
+      "div",
+      { class: "modal-back" },
+      h(
+        "div",
+        { class: "modal wide" },
+        h("h2", {}, `Garam ${pending.version} is installed`),
+        h("div", { class: "sub", style: "margin-top:6px" }, pending.name || "Here is what changed in this update."),
+        ...updateChanges(pending),
+        h(
+          "div",
+          { class: "actions" },
+          h("button", { class: "btn primary", onclick: () => { back.remove(); resolve(); } }, "Done"),
+        ),
+      ),
+    );
+    document.body.append(back);
+  });
+}
+
+async function checkForUpdates({ manual = false } = {}) {
+  if (state.updatePromptOpen) return;
+  if (state.checkingUpdate) {
+    if (manual) toast("Already checking for updates…");
+    return;
+  }
+  state.checkingUpdate = true;
+  try {
+    const update = await invoke("check_for_update", { manual });
+    if (!update) {
+      if (manual) toast(state.appVersion ? `Garam ${state.appVersion} is up to date` : "Garam is up to date", "ok");
+      return;
+    }
+    state.updatePromptOpen = true;
+    try {
+      await showUpdatePrompt(update);
+    } finally {
+      state.updatePromptOpen = false;
+    }
+  } catch (error) {
+    if (manual) fail(error);
+  } finally {
+    state.checkingUpdate = false;
+  }
+}
+
 const fmtSize = (bytes) =>
   bytes > 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.round(bytes / 1e3)} KB`;
 const fmtDate = (ms) => (ms ? new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
@@ -90,6 +240,9 @@ const state = {
   transfers: new Map(), // key -> {done,total}
   voiceOk: null,
   me: undefined, // GET /me: { username, isAdmin, team }; null when it failed
+  appVersion: null,
+  checkingUpdate: false,
+  updatePromptOpen: false,
 };
 
 function radarUrl(map) {
@@ -1184,6 +1337,23 @@ async function renderSettings(view) {
       ),
       h("span", { class: "dim", style: "margin-left:10px" }, env?.pluginBundled ? "" : "Plugin file missing from this build!"),
     ),
+    h("h3", {}, "Updates"),
+    h(
+      "div",
+      { class: "form" },
+      h("label", {}, "Version"),
+      h(
+        "div",
+        { class: "row" },
+        h("span", { class: "mono" }, state.appVersion ? `Garam ${state.appVersion}` : "Garam"),
+        h("button", { class: "btn small", onclick: () => checkForUpdates({ manual: true }) }, "Check for updates"),
+      ),
+      h(
+        "div",
+        { class: "hint" },
+        "Garam checks github.com/dontlookgit/garam-client for a new release when it starts, then asks before installing it. After the restart it shows the commits in the update.",
+      ),
+    ),
   );
 }
 
@@ -1194,6 +1364,7 @@ async function boot() {
     item.addEventListener("click", () => navigate(item.dataset.view));
   }
   state.config = await invoke("get_config");
+  state.appVersion = (await invoke("app_info").catch(() => null))?.version || null;
   renderAccount();
   renderEnv();
   await refreshEnv();
@@ -1224,6 +1395,12 @@ async function boot() {
     toast("CS2 closed. The playback plugin was removed.", "ok");
     refreshEnv();
   });
+
+  // Show the changelog of an update that just installed, then check whether
+  // another release appeared (or check right away on a normal start).
+  showInstalledChangelog()
+    .catch(() => {})
+    .then(() => checkForUpdates());
 }
 
 boot().catch(fail);

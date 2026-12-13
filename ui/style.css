@@ -388,6 +388,34 @@ table.list td.actions .btn { margin-left: 4px; }
   line-height: 1.5;
 }
 .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.modal.wide { width: 560px; max-width: calc(100vw - 48px); }
+.update-versions { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.commit-list {
+  max-height: 300px;
+  overflow: auto;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-deep);
+}
+.commit { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; padding: 7px 10px; }
+.commit + .commit { border-top: 1px solid var(--border); }
+.commit-sha { color: var(--muted-dim); font: 11px var(--mono-font); padding-top: 1px; }
+.commit-msg { color: var(--text-bright); line-height: 1.4; user-select: text; word-break: break-word; }
+.commit-author { color: var(--muted-dim); font-size: 10px; margin-top: 2px; }
+.release-notes {
+  max-height: 280px;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-deep);
+  color: var(--muted);
+  font: 11px/1.5 var(--mono-font);
+  white-space: pre-wrap;
+  user-select: text;
+}
 
 .banner {
   display: flex;

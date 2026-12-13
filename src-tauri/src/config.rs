@@ -43,6 +43,10 @@ pub struct Config {
     pub share_uploads: bool,
     /// Extra folders scanned for local `.dem` files.
     pub local_folders: Vec<String>,
+    /// Changelog of an update started by this build; the updated build shows
+    /// it once and clears it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_update: Option<crate::updater::PendingUpdate>,
 }
 
 impl Default for Config {
@@ -65,6 +69,7 @@ impl Default for Config {
             overlay_window: false,
             share_uploads: true,
             local_folders: Vec::new(),
+            pending_update: None,
         }
     }
 }
