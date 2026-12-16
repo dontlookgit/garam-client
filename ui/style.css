@@ -342,6 +342,8 @@ table.list td.actions .btn { margin-left: 4px; }
 
 .teams { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .player-name { color: var(--text-bright); font-weight: 600; }
+.voice-toggle { margin-right: 8px; padding: 1px 5px; line-height: 1.2; }
+.voice-toggle.off { opacity: 0.55; border-color: rgba(240, 80, 80, 0.5); }
 .team-label { font-weight: 600; font-size: 11px; letter-spacing: 0.1em; }
 
 .rounds { display: flex; flex-wrap: wrap; gap: 4px; }

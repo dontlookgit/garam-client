@@ -82,7 +82,7 @@ public sealed class Commands(App app, PluginLink link)
         // The UI asks the user before calling this.
         "close_cs2" => Done(Cs2.KillCs2()),
         "remove_plugin" => Done(RemovePlugin()),
-        "watch" => Boxed(Watch(args["source"], WatchMode.Parse(args["mode"]))),
+        "watch" => Boxed(Watch(args["source"], WatchMode.Parse(args["mode"]), MutedPlayers(args["muted"]))),
         "open_cache_folder" => Done(OpenCacheFolder()),
         "open_overlay_window" => Run(() => app.ShowOverlayWindow(focus: true)),
         // The overlay state the plugin sent last, for a window that just opened.
@@ -165,7 +165,7 @@ public sealed class Commands(App app, PluginLink link)
             // Best effort: a dead server should not keep the client signed in.
             await Api().SignOut();
         }
-        catch (AppException) { }
+        catch (Exception) { }
         return Update(c =>
         {
             c.Token = null;
@@ -361,7 +361,11 @@ public sealed class Commands(App app, PluginLink link)
         return null;
     }
 
-    private async Task<string> Watch(JsonNode? source, WatchMode mode)
+    /// <summary>Player indexes (as in the match's player list) whose voice the user turned off.</summary>
+    private static List<long> MutedPlayers(JsonNode? node) =>
+        node is JsonArray list ? list.Select(J.Long).OfType<long>().ToList() : [];
+
+    private async Task<string> Watch(JsonNode? source, WatchMode mode, List<long> muted)
     {
         // Checked before any download so the user learns about it right away; checked again
         // right before the game starts.
@@ -382,6 +386,12 @@ public sealed class Commands(App app, PluginLink link)
                 var id = ValidId(J.Str(source, "id"));
                 var api = Api();
                 if (mode is not WatchMode.Demo) highlights = await api.GetJson($"/api/client/v1/matches/{id}/highlights");
+                // The whole demo needs the player slots only to mute someone; without them it still plays.
+                else if (muted.Count > 0)
+                {
+                    try { highlights = await api.GetJson($"/api/client/v1/matches/{id}/highlights"); }
+                    catch (Exception) { }
+                }
                 demo = CachedDemo(id);
                 if (!File.Exists(demo)) await api.DownloadDemo(id, demo, ProgressEmitter("download-progress", id));
                 break;
@@ -396,7 +406,8 @@ public sealed class Commands(App app, PluginLink link)
             Voices: PlaybackOptions.ParseVoices(current.Voices),
             ButtonsOverlay: current.ButtonsOverlay,
             SpeedOverlay: current.SpeedOverlay,
-            OverlayWindow: current.OverlayWindow);
+            OverlayWindow: current.OverlayWindow,
+            MutedPlayers: muted);
         var actionsPath = Playback.Build(mode, highlights, options).Write(demo);
         if (current.OverlayWindow) app.ShowOverlayWindow(focus: false);
         var demoArg = demo.Replace('\\', '/');

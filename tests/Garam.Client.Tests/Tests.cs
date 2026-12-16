@@ -167,6 +167,24 @@ public class PlaybackTests
     }
 
     [Fact]
+    public void MutedPlayersAreLeftOutOfTheVoiceMask()
+    {
+        // Player 1 (slot 7) muted: everyone else is still heard.
+        var cmds = Commands(Playback.Build(new WatchMode.Highlights(0, false, "player", []), Sample(), Options with { MutedPlayers = [1] }));
+        Assert.Contains(cmds, c => c.Item2 == "tv_listen_voice_indices -129");
+        Assert.Contains(cmds, c => c.Item2 == "tv_listen_voice_indices_h -1");
+
+        // Muting the only player let through leaves nobody.
+        var only = Options with { Voices = VoiceMode.Player, MutedPlayers = [0] };
+        cmds = Commands(Playback.Build(new WatchMode.Highlights(0, false, "player", []), Sample(), only));
+        Assert.Contains(cmds, c => c.Item2 == "tv_listen_voice_indices 0");
+
+        // The whole demo too, when the player slots are known.
+        cmds = Commands(Playback.Build(new WatchMode.Demo(), Sample(), Options with { MutedPlayers = [0, 1] }));
+        Assert.Contains(cmds, c => c.Item2 == "tv_listen_voice_indices -137");
+    }
+
+    [Fact]
     public void ActionsFileUsesThePluginFormat()
     {
         var demo = Path.Combine(Path.GetTempPath(), $"garam-{Guid.NewGuid():N}.dem");

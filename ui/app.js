@@ -344,6 +344,27 @@ function render() {
 
 // ------------------------------------------------------------------ watch
 
+// Players whose voice the user turned off, per server match (player indexes).
+// Kept between visits; applied when watching in CS2 and in the round player.
+const mutedVoicesKey = (id) => `garam.mutedVoices.${id}`;
+
+function mutedVoices(id) {
+  try {
+    const list = JSON.parse(localStorage.getItem(mutedVoicesKey(id)) || "[]");
+    return new Set(Array.isArray(list) ? list.filter(Number.isInteger) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function setVoiceMuted(id, index, muted) {
+  const set = mutedVoices(id);
+  if (muted) set.add(index);
+  else set.delete(index);
+  if (set.size) localStorage.setItem(mutedVoicesKey(id), JSON.stringify([...set]));
+  else localStorage.removeItem(mutedVoicesKey(id));
+}
+
 async function watch(source, mode, label) {
   if (state.env?.faceitProcesses?.length) {
     await refreshEnv();
@@ -354,7 +375,8 @@ async function watch(source, mode, label) {
   }
   const note = toast(`Preparing ${label}…`, "", 0);
   try {
-    const message = await invoke("watch", { source, mode });
+    const muted = source.kind === "server" ? [...mutedVoices(source.id)] : [];
+    const message = await invoke("watch", { source, mode, muted });
     note.remove();
     // The demo is in the cache now, downloaded if it wasn't already.
     if (source.kind === "server") {
@@ -957,6 +979,24 @@ async function renderMatch(view, id) {
       fromRound ? `${p.name}'s rounds from round ${fromRound}` : `${p.name}'s rounds`,
     );
 
+  const voiceToggle = (p) => {
+    const button = h("button", { class: "btn small voice-toggle" });
+    const show = () => {
+      const muted = mutedVoices(id).has(p.index);
+      button.textContent = muted ? "🔇" : "🔊";
+      button.classList.toggle("off", muted);
+      button.title = muted
+        ? `${p.name}'s voice is off. Click to hear them again.`
+        : `Turn off ${p.name}'s voice when watching in CS2 and in the round player`;
+    };
+    button.addEventListener("click", () => {
+      setVoiceMuted(id, p.index, !mutedVoices(id).has(p.index));
+      show();
+    });
+    show();
+    return button;
+  };
+
   let selectedPlayer = meta.players[0]?.index ?? 0;
   const playerRows = (team) =>
     meta.players
@@ -976,7 +1016,7 @@ async function renderMatch(view, id) {
         return h(
           "tr",
           {},
-          h("td", {}, h("span", { class: "player-name" }, p.name)),
+          h("td", {}, voiceToggle(p), h("span", { class: "player-name" }, p.name)),
           h("td", { class: "num" }, p.stats?.kills ?? k),
           h("td", { class: "num" }, p.stats?.deaths ?? d),
           h("td", { class: "num" }, p.stats?.assists ?? ""),
@@ -1226,7 +1266,9 @@ async function roundView(root, ctx, roundNumber, playerIndex, reselect) {
 
   const startVoice = () => {
     if (!voicePlayer) return;
-    voicePlayer.play(cursor, round.endTick, onlyPlayer.checked ? [player.index] : null).catch(() => {});
+    const muted = mutedVoices(ctx.id);
+    const wanted = onlyPlayer.checked ? [player.index] : meta.players.map((p) => p.index);
+    voicePlayer.play(cursor, round.endTick, muted.size || onlyPlayer.checked ? wanted.filter((i) => !muted.has(i)) : null).catch(() => {});
   };
   const stop = () => {
     playing = false;

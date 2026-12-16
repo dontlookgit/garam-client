@@ -11,7 +11,7 @@ namespace Garam.Client;
 
 public sealed record PlaybackAction(long Tick, string Cmd);
 
-public sealed class ActionsFile
+public sealed class ActionsFile(ulong mutedVoices = 0)
 {
     /// <summary>Commands earlier than ~1.5 s may be skipped after demo_gototick 0.</summary>
     public const long MinTick = 96;
@@ -35,6 +35,8 @@ public sealed class ActionsFile
     /// <summary>tv_listen_voice_indices[_h] are a 64-bit mask of player slots.</summary>
     public void Voices(long tick, ulong mask)
     {
+        // Players muted by the user stay silent whatever the voice mode lets through.
+        mask &= ~mutedVoices;
         Push(tick, $"tv_listen_voice_indices {unchecked((int)(uint)mask)}");
         Push(tick, $"tv_listen_voice_indices_h {unchecked((int)(uint)(mask >> 32))}");
     }
@@ -107,7 +109,8 @@ public sealed record PlaybackOptions(
     VoiceMode Voices,
     bool ButtonsOverlay,
     bool SpeedOverlay,
-    bool OverlayWindow)
+    bool OverlayWindow,
+    IReadOnlyCollection<long>? MutedPlayers = null)
 {
     public static VoiceMode ParseVoices(string value) => value switch
     {
@@ -140,6 +143,15 @@ public static class Playback
         _ => 0,
     };
 
+    /// <summary>The voice slots of the players the user muted for this match.</summary>
+    internal static ulong MutedMask(JsonArray players, IReadOnlyCollection<long>? muted)
+    {
+        var mask = 0UL;
+        foreach (var index in muted ?? [])
+            if (SlotOf(players, index) is { } slot) mask |= 1UL << (slot % 64);
+        return mask;
+    }
+
     private const string NoSlots = "this match was parsed before player slots were recorded; re-upload the demo";
 
     /// <summary>
@@ -151,7 +163,7 @@ public static class Playback
     public static ActionsFile Build(WatchMode mode, JsonNode? highlights, PlaybackOptions options)
     {
         var players = highlights?["players"] as JsonArray ?? [];
-        var file = new ActionsFile();
+        var file = new ActionsFile(MutedMask(players, options.MutedPlayers));
         file.ButtonsOverlay(ActionsFile.MinTick, options.ButtonsOverlay);
         file.SpeedOverlay(ActionsFile.MinTick, options.SpeedOverlay);
         file.OverlayWindow(ActionsFile.MinTick, options.OverlayWindow);
