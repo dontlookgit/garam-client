@@ -12,7 +12,7 @@
     <Product>Garam</Product>
     <Description>Garam desktop client: browse and upload demos, watch them in CS2</Description>
     <!-- Keep in step with installer\garam.nsi (VERSION) and the release tag. -->
-    <Version>0.1.9</Version>
+    <Version>0.1.1</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

@@ -16,7 +16,7 @@ Unicode true
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 
-!define VERSION "0.1.9"   ; keep in step with <Version> in src\Garam.Client\Garam.Client.csproj
+!define VERSION "0.1.1"   ; keep in step with <Version> in src\Garam.Client\Garam.Client.csproj
 !define PRODUCT "Garam"
 !define EXE "Garam.exe"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT}"
